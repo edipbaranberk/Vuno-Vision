@@ -1,0 +1,10 @@
+<svg width="7680" height="4320" viewBox="0 0 7680 4320" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g8k" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+  </defs>
+  <rect width="7680" height="4320" fill="url(#g8k)"/>
+  <text x="3840" y="2160" font-family="sans-serif" font-size="240" font-weight="bold" fill="#38bdf8" text-anchor="middle">8K MASTER (7680 × 4320)</text>
+</svg>

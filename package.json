@@ -1,0 +1,53 @@
+{
+  "name": "vuno-vision",
+  "version": "1.0.0",
+  "description": "Windows 11/12 Aesthetic Next-Gen Image Viewer",
+  "main": "src/main/index.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -s first \"npm run dev:vite\" \"npm run dev:electron\"",
+    "dev:vite": "vite",
+    "dev:electron": "wait-on tcp:5173 && cross-env NODE_ENV=development electron .",
+    "build": "vite build",
+    "test": "node scripts/test-file-system.cjs && node scripts/test-single-instance.cjs && electron scripts/test-renderer-viewport.cjs && electron scripts/test-heic-worker.cjs && electron scripts/test-large-image-ux.cjs && electron scripts/test-filmstrip.cjs && electron scripts/test-metadata-color-picker.cjs && electron scripts/test-edit-engine.cjs && electron scripts/test-export-engine.cjs && npm run test:smoke",
+    "test:smoke": "cross-env TEST_SMOKE=1 NODE_ENV=production electron .",
+    "dist": "npm run build && electron-builder --win",
+    "dist:portable": "npm run build && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.vuno.vision",
+    "productName": "Vuno Vision",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "src/main/**/*",
+      "src/preload/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "vite": "^6.0.0",
+    "wait-on": "^8.0.1"
+  },
+  "dependencies": {
+    "exifr": "^7.1.3",
+    "heic-decode": "^2.1.0"
+  }
+}
