@@ -31,7 +31,7 @@ import { MagicEraser } from './components/magic-eraser.js';
 import { LivePhoto } from './components/live-photo.js';
 import { AnimatedPlayer } from './components/animated-player.js';
 import { Slideshow } from './components/slideshow.js';
-import { WinIntegrationDialog } from './components/win-integration-dialog.js';
+import { WinIntegrationDialog, applyToolbarSettings } from './components/win-integration-dialog.js';
 import { CompressorDialog } from './components/compressor-dialog.js';
 import { CutoutTool } from './components/cutout-tool.js';
 
@@ -39,6 +39,9 @@ import { CutoutTool } from './components/cutout-tool.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const api = window.vunoAPI;
+
+  // Apply user-customized toolbar layout immediately
+  applyToolbarSettings();
 
   // Viewport DOM elements
   const viewportContainer = document.getElementById('viewport-container');
