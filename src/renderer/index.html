@@ -63,24 +63,9 @@
           <span id="pill-pos">-</span>
         </span>
 
-        <div class="titlebar-quick-actions">
-          <button type="button" class="titlebar-quick-btn" id="btn-quick-snip" title="Ekran Kes - Kaydet (INS / Ctrl+Shift+S / PrtScn)">
-            <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
-            <span>Ekran Kes - Kaydet</span>
-          </button>
-          <button type="button" class="titlebar-quick-btn" id="btn-quick-pin" title="Masaüstüne İğnele (Kayan Referans - P / Ctrl+P)">
-            <svg viewBox="0 0 24 24"><line x1="12" y1="17" x2="12" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 17h14l-2-6V5a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v6l-2 6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-            <span>İğnele</span>
-          </button>
-          <button type="button" class="titlebar-quick-btn" id="btn-quick-compress" title="Boyutu Optimize Et / Sıkıştır">
-            <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-            <span>Sıkıştır</span>
-          </button>
-          <button type="button" class="titlebar-quick-btn" id="btn-quick-cutout" title="Konuyu Ayıkla / Arka Planı Temizle">
-            <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><line x1="20" y1="4" x2="8.12" y2="15.88" stroke="currentColor" stroke-width="2"/><line x1="14.47" y1="14.48" x2="20" y2="20" stroke="currentColor" stroke-width="2"/><line x1="8.12" y1="8.12" x2="12" y2="12" stroke="currentColor" stroke-width="2"/></svg>
-            <span>Konu Ayıkla</span>
-          </button>
-          <button type="button" class="titlebar-quick-btn" id="btn-quick-win-integration" title="Ayarlar (Sağ Tık Menüsü, Varsayılan Uygulama ve Kısayollar)">
+        <div class="titlebar-quick-actions" id="titlebar-quick-actions">
+          <div id="titlebar-dynamic-shortcuts" class="titlebar-dynamic-shortcuts"></div>
+          <button type="button" class="titlebar-quick-btn" id="btn-quick-win-integration" title="Ayarlar (Araç Çubukları Kişiselleştirme, Sağ Tık Menüsü ve Kısayollar)">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span>Ayarlar</span>
           </button>

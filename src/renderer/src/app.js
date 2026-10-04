@@ -535,7 +535,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Wire new titlebar & HUD buttons
   btnQuickPin?.addEventListener('click', () => pinCurrentToDesktop());
-  btnQuickCompress?.addEventListener('click', () => {
+
+  function triggerCompress() {
     if (viewport.image) {
       const helperImg = new Image();
       helperImg.onload = () => compressorDialog.show(helperImg, galleryState?.current);
@@ -551,8 +552,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       showInfoToast('Sıkıştırmak için önce bir görsel açın');
     }
-  });
-  btnQuickCutout?.addEventListener('click', () => {
+  }
+
+  function triggerCutout() {
     if (viewport.image) {
       const helperImg = new Image();
       helperImg.onload = () => cutoutTool.show(helperImg);
@@ -568,11 +570,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       showInfoToast('Konuyu ayıklamak için önce bir görsel açın');
     }
-  });
+  }
 
+  btnQuickCompress?.addEventListener('click', triggerCompress);
+  btnQuickCutout?.addEventListener('click', triggerCutout);
   hudPin?.addEventListener('click', () => pinCurrentToDesktop());
-  hudCompress?.addEventListener('click', () => btnQuickCompress?.click());
-  hudCutout?.addEventListener('click', () => btnQuickCutout?.click());
+  hudCompress?.addEventListener('click', triggerCompress);
+  hudCutout?.addEventListener('click', triggerCutout);
 
   // Initialize Windows 11/12 Integration Modal Dialog
   const winIntegration = new WinIntegrationDialog(winIntegrationContainer, api, (msg) => showInfoToast(msg));
@@ -617,7 +621,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         cache.set(snipData.path, snipData, [], 'high');
         viewport.setImage(snipData, true, false);
 
-        if (windowTitle) windowTitle.textContent = `${snipData.name} - Vuno Vision`;
+        if (windowTitle) windowTitle.textContent = 'Vuno Vision';
+        document.title = `${snipData.name} - Vuno Vision`;
         if (filePill) filePill.style.display = 'flex';
         if (pillName) pillName.textContent = snipData.name;
         if (pillDims) pillDims.textContent = `${bitmap.width} × ${bitmap.height}`;
@@ -680,7 +685,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         cache.set(pasteData.path, pasteData, [], 'high');
         viewport.setImage(pasteData, true, false);
 
-        if (windowTitle) windowTitle.textContent = `${pasteData.name} - Vuno Vision`;
+        if (windowTitle) windowTitle.textContent = 'Vuno Vision';
+        document.title = `${pasteData.name} - Vuno Vision`;
         if (filePill) filePill.style.display = 'flex';
         if (pillName) pillName.textContent = pasteData.name;
         if (pillDims) pillDims.textContent = `${bitmap.width} × ${bitmap.height}`;
@@ -989,7 +995,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!galleryState || !galleryState.current) return;
     const { current, currentIndex, total } = galleryState;
 
-    if (windowTitle) windowTitle.textContent = `${current.name} - Vuno Vision`;
+    if (windowTitle) windowTitle.textContent = 'Vuno Vision';
+    document.title = `${current.name} - Vuno Vision`;
     if (filePill) filePill.style.display = 'flex';
     if (pillName) pillName.textContent = current.name;
     if (pillDims) pillDims.textContent = imageData?.width ? `${imageData.width} × ${imageData.height}` : current.ext.toUpperCase();

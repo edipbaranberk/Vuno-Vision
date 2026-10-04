@@ -1,49 +1,252 @@
 /**
  * Vuno Vision - Windows 11/12 System Integration & Toolbar Customization Modal Dialog
- * 1. Alt Araç Çubuğu (Filmstrip / HUD) Kişiselleştirme & Araç Gizleme/Gösterme
+ * 1. Alt Araç Çubuğu (Filmstrip / HUD) & Üst Bilgi Çubuğu (Titlebar) Kısayolları Kişiselleştirme
  * 2. Windows Context Menu ("Vuno Vision ile Aç")
  * 3. Varsayılan Resim Görüntüleyici Kaydı
  * 4. Sistem Kısayolları Kılavuzu
  */
 
 export const TOOLBAR_ITEMS = [
-  { id: 'hud-nav', targetIds: ['hud-prev', 'hud-next'], icon: '◀ ▶', name: 'Önceki / Sonraki', desc: 'Görseller arası geçiş (← / →)', default: true },
-  { id: 'hud-zoom', targetIds: ['hud-zoom-out', 'hud-zoom-level', 'hud-zoom-in'], icon: '🔍', name: 'Yakınlaştırma (+ / -)', desc: 'Uzaklaştır / % Değeri / Yakınlaştır', default: true },
-  { id: 'hud-fit', targetIds: ['hud-fit', 'hud-actual'], icon: '⛶', name: 'Sığdır & %100', desc: 'Pencereye sığdırma ve gerçek boyut', default: true },
-  { id: 'hud-filmstrip', targetIds: ['hud-filmstrip-toggle'], icon: '🎞️', name: 'Filmstrip Şeridi', desc: 'Küçük resim galerisi şeridi (T)', default: true },
-  { id: 'hud-rotate-r', targetIds: ['hud-rotate-right'], icon: '⟳', name: 'Sağa Döndür', desc: 'Görseli 90° sağa döndür (R)', default: true },
-  { id: 'hud-rotate-l', targetIds: ['hud-rotate-left'], icon: '⟲', name: 'Sola Döndür', desc: 'Görseli 90° sola döndür (Shift+R)', default: false },
-  { id: 'hud-flip', targetIds: ['hud-flip-h', 'hud-flip-v'], icon: '⇋ ⇅', name: 'Ayna / Yansıt', desc: 'Yatay ve dikey çevirme (F)', default: false },
-  { id: 'hud-crop', targetIds: ['hud-crop'], icon: '✂️', name: 'Kırp & Düzelt', desc: 'Kırpma ve eğiklik düzeltme (C)', default: true },
-  { id: 'hud-eraser', targetIds: ['hud-magic-eraser'], icon: '🪄', name: 'Akıllı Silgi', desc: 'Yapay zeka nesne kaldırma (E)', default: true },
-  { id: 'hud-cutout', targetIds: ['hud-cutout'], icon: '✂', name: 'Konuyu Ayıkla', desc: 'Arka planı otomatik temizle (K)', default: false },
-  { id: 'hud-compress', targetIds: ['hud-compress'], icon: '⚡', name: 'Sıkıştır', desc: 'Boyut optimize et ve sıkıştır', default: false },
-  { id: 'hud-pin', targetIds: ['hud-pin'], icon: '📌', name: 'İğnele (PiP)', desc: 'Masaüstünde kayan referans penceresi', default: false },
-  { id: 'hud-inspect', targetIds: ['hud-color-picker', 'hud-info', 'hud-ocr'], icon: 'ⓘ', name: 'İnceleme & OCR', desc: 'Renk seçici, EXIF ve OCR metin okuyucu', default: false },
-  { id: 'hud-history', targetIds: ['hud-undo', 'hud-redo', 'hud-reset'], icon: '↩ ↪', name: 'Geçmiş & Sıfırla', desc: 'Geri al, yinele ve orijinal haline dön', default: true },
-  { id: 'hud-smart-gallery', targetIds: ['hud-smart-gallery'], icon: '⊞', name: 'Akıllı Galeri', desc: 'Benzer kareler ve en iyi anlar (G)', default: false },
-  { id: 'hud-batch', targetIds: ['hud-batch-convert'], icon: '🗔', name: 'Toplu Dönüştür', desc: 'Çoklu format ve boyut dönüştürücü (B)', default: false },
-  { id: 'hud-snip', targetIds: ['hud-snip'], icon: '🎥', name: 'Ekran Kesici', desc: 'Bölgesel alıntı ve ekran kaydı', default: false },
-  { id: 'hud-slideshow', targetIds: ['hud-slideshow'], icon: '▷', name: 'Slayt Gösterisi', desc: 'Sinematik tam ekran slayt gösterisi (F5)', default: false },
-  { id: 'hud-upload', targetIds: ['hud-upload'], icon: '☁', name: 'Hızlı Yükle', desc: 'Doğrudan buluta yükleyip link kopyala', default: false },
-  { id: 'hud-save', targetIds: ['hud-save'], icon: '💾', name: 'Farklı Kaydet', desc: 'Dışa aktarma ve dosya kaydetme (Ctrl+S)', default: true }
+  { 
+    id: 'hud-snip', 
+    targetIds: ['hud-snip'], 
+    icon: '🎥', 
+    svg: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
+    name: 'Ekran Kes - Kaydet', 
+    desc: 'Bölgesel alıntı ve video kaydı',
+    defaultHud: false,
+    defaultTop: true
+  },
+  { 
+    id: 'hud-pin', 
+    targetIds: ['hud-pin'], 
+    icon: '📌', 
+    svg: '<line x1="12" y1="17" x2="12" y2="22" stroke-width="2" stroke-linecap="round"/><path d="M5 17h14l-2-6V5a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v6l-2 6z" stroke-width="2"/>',
+    name: 'İğnele (PiP)', 
+    desc: 'Masaüstüne sabitleme',
+    defaultHud: false,
+    defaultTop: true
+  },
+  { 
+    id: 'hud-compress', 
+    targetIds: ['hud-compress'], 
+    icon: '⚡', 
+    svg: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" stroke-width="2"/>',
+    name: 'Sıkıştır', 
+    desc: 'Boyut optimize et',
+    defaultHud: false,
+    defaultTop: true
+  },
+  { 
+    id: 'hud-cutout', 
+    targetIds: ['hud-cutout'], 
+    icon: '✂', 
+    svg: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/>',
+    name: 'Konu Ayıkla', 
+    desc: 'Arka planı temizle',
+    defaultHud: false,
+    defaultTop: true
+  },
+  { 
+    id: 'hud-crop', 
+    targetIds: ['hud-crop'], 
+    icon: '✂️', 
+    svg: '<path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M18 22V8a2 2 0 0 0-2-2H2"></path>',
+    name: 'Kırp & Düzelt', 
+    desc: 'Kırpma ve açı düzeltme',
+    defaultHud: true,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-eraser', 
+    targetIds: ['hud-magic-eraser'], 
+    icon: '🪄', 
+    svg: '<path d="M7.5 5.6L5 7l1.4-2.5L5 2l2.5 1.4L10 2 8.6 4.5 10 7 7.5 5.6z" fill="currentColor"/><path d="M19 14.5L16.5 16l1.4-2.5L16.5 11l2.5 1.4L21.5 11 20.1 13.5 21.5 16 19 14.5z" fill="currentColor"/><line x1="2" y1="22" x2="15.5" y2="8.5" stroke="currentColor" stroke-width="2"/>',
+    name: 'Akıllı Silgi', 
+    desc: 'Yapay zeka nesne kaldırma',
+    defaultHud: true,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-save', 
+    targetIds: ['hud-save'], 
+    icon: '💾', 
+    svg: '<path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
+    name: 'Farklı Kaydet', 
+    desc: 'Dışa aktarma ve dosya kaydetme',
+    defaultHud: true,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-smart-gallery', 
+    targetIds: ['hud-smart-gallery'], 
+    icon: '⊞', 
+    svg: '<rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><path d="M16.5 13v7m-3.5-3.5h7"></path>',
+    name: 'Akıllı Galeri', 
+    desc: 'Benzer kareler ve en iyi anlar',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-batch', 
+    targetIds: ['hud-batch-convert'], 
+    icon: '🗔', 
+    svg: '<rect x="3" y="3" width="13" height="13" rx="2"></rect><path d="M7 17h11a2 2 0 0 0 2-2V7"></path><polyline points="13 7 16 10 13 13"></polyline>',
+    name: 'Toplu Dönüştür', 
+    desc: 'Çoklu format ve boyut dönüştürücü',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-ocr', 
+    targetIds: ['hud-ocr'], 
+    icon: '🔤', 
+    svg: '<path d="M4 7V4h16v3"></path><line x1="12" y1="4" x2="12" y2="20"></line><line x1="9" y1="20" x2="15" y2="20"></line>',
+    name: 'Canlı OCR', 
+    desc: 'Resimdeki metinleri seç ve kopyala',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-slideshow', 
+    targetIds: ['hud-slideshow'], 
+    icon: '▷', 
+    svg: '<polygon points="5 3 19 12 5 21 5 3"/><line x1="19" y1="5" x2="19" y2="19"/>',
+    name: 'Slayt Gösterisi', 
+    desc: 'Tam ekran slayt sunumu (F5)',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-upload', 
+    targetIds: ['hud-upload'], 
+    icon: '☁', 
+    svg: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 12 12 16"/><polyline points="9 13 12 10 15 13"/>',
+    name: 'Hızlı Yükle', 
+    desc: 'Buluta yükleyip link al',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-color-picker', 
+    targetIds: ['hud-color-picker'], 
+    icon: '🎨', 
+    svg: '<path d="M14.5 4.5l5 5"></path><path d="M19 9.5L14.5 5 7 12.5v4h4L19 9.5z"></path>',
+    name: 'Renk Seçici', 
+    desc: 'Görsel üzerinden piksel rengi al',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-info', 
+    targetIds: ['hud-info'], 
+    icon: 'ⓘ', 
+    svg: '<circle cx="12" cy="12" r="9"></circle><line x1="12" y1="11" x2="12" y2="16"></line><circle cx="12" cy="8" r="0.8" fill="currentColor"></circle>',
+    name: 'Görsel Bilgisi', 
+    desc: 'EXIF, boyut, renk derinliği ve konum',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-nav', 
+    targetIds: ['hud-prev', 'hud-next'], 
+    icon: '◀ ▶', 
+    name: 'Önceki / Sonraki', 
+    desc: 'Görseller arası gezinme',
+    defaultHud: true,
+    defaultTop: false,
+    canBeTop: false
+  },
+  { 
+    id: 'hud-zoom', 
+    targetIds: ['hud-zoom-out', 'hud-zoom-level', 'hud-zoom-in'], 
+    icon: '🔍', 
+    name: 'Yakınlaştırma', 
+    desc: 'Büyüt, küçült ve % göstergesi',
+    defaultHud: true,
+    defaultTop: false,
+    canBeTop: false
+  },
+  { 
+    id: 'hud-fit', 
+    targetIds: ['hud-fit', 'hud-actual'], 
+    icon: '⛶', 
+    name: 'Sığdır & %100', 
+    desc: 'Pencereye sığdırma ve gerçek boyut',
+    defaultHud: true,
+    defaultTop: false,
+    canBeTop: false
+  },
+  { 
+    id: 'hud-filmstrip', 
+    targetIds: ['hud-filmstrip-toggle'], 
+    icon: '🎞️', 
+    name: 'Filmstrip Şeridi', 
+    desc: 'Önizleme şeridi aç/kapat (T)',
+    defaultHud: true,
+    defaultTop: false,
+    canBeTop: false
+  },
+  { 
+    id: 'hud-rotate-r', 
+    targetIds: ['hud-rotate-right'], 
+    icon: '⟳', 
+    svg: '<path d="M20 12a8 8 0 1 0-8 8 8 8 0 0 0 5.66-2.34"></path><polyline points="20 6 20 12 14 12"></polyline>',
+    name: 'Sağa Döndür', 
+    desc: 'Görseli 90° sağa döndür (R)',
+    defaultHud: true,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-rotate-l', 
+    targetIds: ['hud-rotate-left'], 
+    icon: '⟲', 
+    svg: '<path d="M4 12a8 8 0 1 1 8 8 8 8 0 0 1-5.66-2.34"></path><polyline points="4 6 4 12 10 12"></polyline>',
+    name: 'Sola Döndür', 
+    desc: 'Görseli 90° sola döndür (Shift+R)',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-flip', 
+    targetIds: ['hud-flip-h', 'hud-flip-v'], 
+    icon: '⇋ ⇅', 
+    svg: '<line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2"></line><polyline points="7 8 3 12 7 16"></polyline><polyline points="17 8 21 12 17 16"></polyline>',
+    name: 'Ayna / Yansıt', 
+    desc: 'Yatay ve dikey çevir (F)',
+    defaultHud: false,
+    defaultTop: false
+  },
+  { 
+    id: 'hud-history', 
+    targetIds: ['hud-undo', 'hud-redo', 'hud-reset'], 
+    icon: '↩ ↪', 
+    name: 'Geçmiş & Sıfırla', 
+    desc: 'Geri al, yinele ve sıfırla',
+    defaultHud: true,
+    defaultTop: false,
+    canBeTop: false
+  }
 ];
 
 export function getToolbarSettings() {
   try {
-    const raw = localStorage.getItem('vuno_toolbar_settings');
+    const raw = localStorage.getItem('vuno_toolbar_settings_v2');
     if (raw) return JSON.parse(raw);
   } catch (_) {}
-  const defaults = {};
+
+  const hud = {};
+  const top = {};
   for (const item of TOOLBAR_ITEMS) {
-    defaults[item.id] = item.default;
+    hud[item.id] = item.defaultHud;
+    top[item.id] = item.defaultTop;
   }
-  return defaults;
+  return { hud, top };
 }
 
 export function saveToolbarSettings(settings) {
   try {
-    localStorage.setItem('vuno_toolbar_settings', JSON.stringify(settings));
+    localStorage.setItem('vuno_toolbar_settings_v2', JSON.stringify(settings));
   } catch (_) {}
 }
 
@@ -68,7 +271,7 @@ export function updateHudDividers() {
     }
   }
 
-  // Remove any dangling trailing divider
+  // Remove any trailing divider
   for (let i = children.length - 1; i >= 0; i--) {
     if (children[i].style.display !== 'none') {
       if (children[i].classList.contains('hud-divider')) {
@@ -81,14 +284,50 @@ export function updateHudDividers() {
 
 export function applyToolbarSettings(settings = null) {
   const current = settings || getToolbarSettings();
+  const hudConf = current.hud || {};
+  const topConf = current.top || {};
+
+  // 1. Apply HUD visibility
   for (const item of TOOLBAR_ITEMS) {
-    const isVisible = current[item.id] !== undefined ? current[item.id] : item.default;
+    const isVisible = hudConf[item.id] !== undefined ? !!hudConf[item.id] : item.defaultHud;
     for (const targetId of item.targetIds) {
       const el = document.getElementById(targetId);
       if (el) el.style.display = isVisible ? '' : 'none';
     }
   }
   updateHudDividers();
+
+  // 2. Render Titlebar Dynamic Shortcuts
+  const topContainer = document.getElementById('titlebar-dynamic-shortcuts');
+  if (topContainer) {
+    topContainer.innerHTML = '';
+    for (const item of TOOLBAR_ITEMS) {
+      if (item.canBeTop === false) continue;
+      const isTop = topConf[item.id] !== undefined ? !!topConf[item.id] : item.defaultTop;
+      if (!isTop) continue;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'titlebar-quick-btn';
+      btn.id = `btn-quick-${item.id}`;
+      btn.title = item.name + (item.desc ? ` (${item.desc})` : '');
+      btn.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${item.svg}</svg>
+        <span>${item.name}</span>
+      `;
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetId = item.targetIds[0];
+        const targetBtn = document.getElementById(targetId);
+        if (targetBtn) {
+          targetBtn.click();
+        }
+      });
+
+      topContainer.appendChild(btn);
+    }
+  }
 }
 
 export class WinIntegrationDialog {
@@ -122,7 +361,7 @@ export class WinIntegrationDialog {
               </svg>
               <div>
                 <h2 class="win-dialog-title">Ayarlar & Kişiselleştirme</h2>
-                <p class="win-dialog-subtitle">Alt araç çubuğu butonları, varsayılan uygulama ve sistem entegrasyonu</p>
+                <p class="win-dialog-subtitle">Araç çubukları, kısayollar ve sistem entegrasyonu</p>
               </div>
             </div>
             <button type="button" class="win-dialog-close" id="btn-close-win-dialog" title="Kapat (ESC)">&times;</button>
@@ -130,19 +369,19 @@ export class WinIntegrationDialog {
 
           <!-- Body Cards -->
           <div class="win-dialog-body">
-            <!-- Toolbar Customization Card -->
+            <!-- Toolbar & Titlebar Customization Card -->
             <div class="win-feature-card win-toolbar-card">
               <div class="win-card-info" style="width: 100%;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
-                  <div class="win-card-title" style="margin-bottom: 0;">🎨 Alt Araç Çubuğu (Filmstrip / HUD) Kişiselleştirme</div>
+                  <div class="win-card-title" style="margin-bottom: 0;">🎨 Araç Çubukları Kişiselleştirme (Alt HUD & Üst Başlık)</div>
                   <div style="display: flex; gap: 6px;">
-                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-essential">⭐ Sade (Temel)</button>
+                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-essential">⭐ Sade</button>
                     <button type="button" class="win-preset-btn" id="btn-toolbar-preset-all">🌟 Tümü</button>
-                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-reset">🔄 Sıfırla</button>
+                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-reset">🔄 Varsayılan</button>
                   </div>
                 </div>
                 <div class="win-card-desc">
-                  Alt çubuktaki kalabalığı önlemek için dilediğiniz araçları gizleyebilir veya gösterebilirsiniz. Değişiklikler anında uygulanır.
+                  İstediğiniz aracı <b>[⬇ Alt]</b> çubuğa ekleyebilir, <b>[⬆ Üst]</b> başlık çubuğuna taşıyabilir veya her ikisinden de kaldırabilirsiniz.
                 </div>
                 <div class="toolbar-custom-grid" id="toolbar-custom-grid"></div>
               </div>
@@ -229,25 +468,48 @@ export class WinIntegrationDialog {
       if (this.isOpen && e.key === 'Escape') this.close();
     });
 
-    // Populate toolbar chips
+    // Populate toolbar chips with dual Alt / Üst toggle buttons
     if (this.toolbarGrid) {
-      this.toolbarGrid.innerHTML = TOOLBAR_ITEMS.map(item => `
-        <label class="toolbar-chip ${this.toolbarSettings[item.id] ? 'active' : ''}" data-id="${item.id}">
-          <input type="checkbox" id="chk-${item.id}" ${this.toolbarSettings[item.id] ? 'checked' : ''} />
-          <span class="toolbar-chip-icon">${item.icon}</span>
-          <div class="toolbar-chip-text">
-            <span class="toolbar-chip-name">${item.name}</span>
-            <span class="toolbar-chip-desc">${item.desc}</span>
+      this.toolbarGrid.innerHTML = TOOLBAR_ITEMS.map(item => {
+        const isHud = !!(this.toolbarSettings.hud && this.toolbarSettings.hud[item.id]);
+        const isTop = !!(this.toolbarSettings.top && this.toolbarSettings.top[item.id]);
+        return `
+          <div class="toolbar-chip ${isHud || isTop ? 'has-active' : ''}" data-id="${item.id}">
+            <span class="toolbar-chip-icon">${item.icon}</span>
+            <div class="toolbar-chip-text">
+              <span class="toolbar-chip-name">${item.name}</span>
+              <span class="toolbar-chip-desc">${item.desc}</span>
+            </div>
+            <div class="toolbar-chip-switches">
+              <button type="button" class="chip-loc-btn ${isHud ? 'active' : ''}" data-id="${item.id}" data-type="hud" title="Alt Çubukta (HUD) Göster">
+                <span>⬇ Alt</span>
+              </button>
+              ${item.canBeTop !== false ? `
+                <button type="button" class="chip-loc-btn ${isTop ? 'active' : ''}" data-id="${item.id}" data-type="top" title="Üst Çubukta (Kısayollar) Göster">
+                  <span>⬆ Üst</span>
+                </button>
+              ` : ''}
+            </div>
           </div>
-        </label>
-      `).join('');
+        `;
+      }).join('');
 
-      this.toolbarGrid.querySelectorAll('.toolbar-chip').forEach(chip => {
-        const id = chip.getAttribute('data-id');
-        const chk = chip.querySelector('input[type="checkbox"]');
-        chk?.addEventListener('change', () => {
-          this.toolbarSettings[id] = chk.checked;
-          chip.classList.toggle('active', chk.checked);
+      this.toolbarGrid.querySelectorAll('.chip-loc-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.getAttribute('data-id');
+          const type = btn.getAttribute('data-type'); // 'hud' or 'top'
+          
+          if (!this.toolbarSettings[type]) this.toolbarSettings[type] = {};
+          this.toolbarSettings[type][id] = !this.toolbarSettings[type][id];
+          btn.classList.toggle('active', this.toolbarSettings[type][id]);
+
+          const chip = btn.closest('.toolbar-chip');
+          if (chip) {
+            const hasAny = (this.toolbarSettings.hud && this.toolbarSettings.hud[id]) || (this.toolbarSettings.top && this.toolbarSettings.top[id]);
+            chip.classList.toggle('has-active', !!hasAny);
+          }
+
           saveToolbarSettings(this.toolbarSettings);
           applyToolbarSettings(this.toolbarSettings);
         });
@@ -256,9 +518,13 @@ export class WinIntegrationDialog {
 
     // Presets
     this.btnPresetEssential?.addEventListener('click', () => {
-      const essentials = ['hud-nav', 'hud-zoom', 'hud-fit', 'hud-filmstrip', 'hud-rotate-r', 'hud-crop', 'hud-eraser', 'hud-history', 'hud-save'];
+      const hudEssentials = ['hud-nav', 'hud-zoom', 'hud-fit', 'hud-filmstrip', 'hud-rotate-r', 'hud-crop', 'hud-eraser', 'hud-history', 'hud-save'];
+      const topEssentials = ['hud-snip', 'hud-pin'];
+      this.toolbarSettings.hud = {};
+      this.toolbarSettings.top = {};
       for (const item of TOOLBAR_ITEMS) {
-        this.toolbarSettings[item.id] = essentials.includes(item.id);
+        this.toolbarSettings.hud[item.id] = hudEssentials.includes(item.id);
+        this.toolbarSettings.top[item.id] = topEssentials.includes(item.id);
       }
       this.syncToolbarUI();
       saveToolbarSettings(this.toolbarSettings);
@@ -267,18 +533,24 @@ export class WinIntegrationDialog {
     });
 
     this.btnPresetAll?.addEventListener('click', () => {
+      this.toolbarSettings.hud = {};
+      this.toolbarSettings.top = {};
       for (const item of TOOLBAR_ITEMS) {
-        this.toolbarSettings[item.id] = true;
+        this.toolbarSettings.hud[item.id] = true;
+        this.toolbarSettings.top[item.id] = item.canBeTop !== false;
       }
       this.syncToolbarUI();
       saveToolbarSettings(this.toolbarSettings);
       applyToolbarSettings(this.toolbarSettings);
-      if (this.onToast) this.onToast('Tüm araçlar çubuğa eklendi');
+      if (this.onToast) this.onToast('Tüm araçlar çubuklara eklendi');
     });
 
     this.btnPresetReset?.addEventListener('click', () => {
+      this.toolbarSettings.hud = {};
+      this.toolbarSettings.top = {};
       for (const item of TOOLBAR_ITEMS) {
-        this.toolbarSettings[item.id] = item.default;
+        this.toolbarSettings.hud[item.id] = item.defaultHud;
+        this.toolbarSettings.top[item.id] = item.defaultTop;
       }
       this.syncToolbarUI();
       saveToolbarSettings(this.toolbarSettings);
@@ -312,12 +584,16 @@ export class WinIntegrationDialog {
   syncToolbarUI() {
     if (!this.toolbarGrid) return;
     for (const item of TOOLBAR_ITEMS) {
-      const isChecked = !!this.toolbarSettings[item.id];
+      const isHud = !!(this.toolbarSettings.hud && this.toolbarSettings.hud[item.id]);
+      const isTop = !!(this.toolbarSettings.top && this.toolbarSettings.top[item.id]);
+      
       const chip = this.toolbarGrid.querySelector(`.toolbar-chip[data-id="${item.id}"]`);
       if (chip) {
-        chip.classList.toggle('active', isChecked);
-        const chk = chip.querySelector('input[type="checkbox"]');
-        if (chk) chk.checked = isChecked;
+        chip.classList.toggle('has-active', isHud || isTop);
+        const hudBtn = chip.querySelector(`.chip-loc-btn[data-type="hud"]`);
+        if (hudBtn) hudBtn.classList.toggle('active', isHud);
+        const topBtn = chip.querySelector(`.chip-loc-btn[data-type="top"]`);
+        if (topBtn) topBtn.classList.toggle('active', isTop);
       }
     }
   }
