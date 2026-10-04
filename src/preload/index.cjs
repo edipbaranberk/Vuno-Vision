@@ -46,7 +46,51 @@ contextBridge.exposeInMainWorld('vunoAPI', {
   showSaveDialog: (options) => ipcRenderer.invoke('export:showSaveDialog', options),
   saveExportedFile: (params) => ipcRenderer.invoke('export:saveFile', params),
   showItemInFolder: (targetPath) => ipcRenderer.invoke('export:showInFolder', targetPath),
+  selectExportFolder: (defaultPath) => ipcRenderer.invoke('batch:selectFolder', defaultPath),
+  selectBatchFiles: () => ipcRenderer.invoke('batch:selectFiles'),
+
+  // Smart Gallery Operations (Safe & Local Only)
+  scanDirectoryFiles: (dirPath) => ipcRenderer.invoke('smartGallery:scanDirectoryFiles', dirPath),
+  findExactDuplicates: (files) => ipcRenderer.invoke('smartGallery:findExactDuplicates', files),
+  computeSha256: (filePath) => ipcRenderer.invoke('smartGallery:computeSha256', filePath),
+  trashFile: (targetPath) => ipcRenderer.invoke('smartGallery:trashFile', targetPath),
+
+  // Live Text / OCR Operations
+  recognizeText: (params) => ipcRenderer.invoke('ocr:recognize', params),
 
   // System Diagnostics
   getSystemInfo: () => ipcRenderer.invoke('system:getInfo'),
+
+  // Windows Integration, Screen Snipping, Clipboard, and Live Photos
+  captureScreen: () => ipcRenderer.invoke('screen:capture'),
+  readClipboard: () => ipcRenderer.invoke('clipboard:read'),
+  writeClipboard: (dataUrl) => ipcRenderer.invoke('clipboard:write', dataUrl),
+  registerContextMenu: () => ipcRenderer.invoke('win:registerContextMenu'),
+  unregisterContextMenu: () => ipcRenderer.invoke('win:unregisterContextMenu'),
+  isContextMenuRegistered: () => ipcRenderer.invoke('win:isContextMenuRegistered'),
+  registerDefaultViewer: () => ipcRenderer.invoke('win:registerDefaultViewer'),
+  checkLivePhoto: (imagePath) => ipcRenderer.invoke('livePhoto:check', imagePath),
+  uploadImage: (dataUrl, filename) => ipcRenderer.invoke('image:upload', dataUrl, filename),
+  pinImage: (data) => ipcRenderer.invoke('pin:create', data),
+  onSnipReceived: (callback) => {
+    if (typeof callback === 'function') {
+      const listener = (_event, result) => callback(result);
+      ipcRenderer.on('snip:received', listener);
+      return () => ipcRenderer.removeListener('snip:received', listener);
+    }
+  },
+  onSnipCopied: (callback) => {
+    if (typeof callback === 'function') {
+      const listener = () => callback();
+      ipcRenderer.on('snip:copied', listener);
+      return () => ipcRenderer.removeListener('snip:copied', listener);
+    }
+  },
+  onSnipUploaded: (callback) => {
+    if (typeof callback === 'function') {
+      const listener = (_event, url) => callback(url);
+      ipcRenderer.on('snip:uploaded', listener);
+      return () => ipcRenderer.removeListener('snip:uploaded', listener);
+    }
+  },
 });

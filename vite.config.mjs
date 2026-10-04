@@ -12,6 +12,13 @@ export default defineConfig({
     outDir: path.resolve(__dirname, 'dist'),
     emptyOutDir: true,
     target: 'esnext',
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'src/renderer/index.html'),
+        snip: path.resolve(__dirname, 'src/renderer/snip.html'),
+        pin: path.resolve(__dirname, 'src/renderer/pin.html'),
+      }
+    }
   },
   server: {
     port: 5173,

@@ -13,6 +13,20 @@ const SUPPORTED_EXTENSIONS = new Set([
   '.svg',
   '.heic',
   '.heif',
+  // Camera RAW Formats
+  '.arw',
+  '.srf',
+  '.sr2',
+  '.cr2',
+  '.cr3',
+  '.crw',
+  '.nef',
+  '.nrw',
+  '.dng',
+  '.raf',
+  '.orf',
+  '.rw2',
+  '.pef',
 ]);
 
 const naturalCollator = new Intl.Collator(undefined, {
@@ -128,6 +142,65 @@ async function scanDirectory(targetFilePath) {
 }
 
 /**
+ * Get detailed file stats (size, mtime) for all supported images in a directory
+ * @param {string} dirPath 
+ * @returns {Promise<{ directory: string, files: Array<{ name: string, path: string, ext: string, size: number, mtime: number }> }>}
+ */
+async function getDirectoryFileStats(dirPath) {
+  if (!dirPath || typeof dirPath !== 'string') {
+    throw new Error('Geçersiz klasör yolu belirtildi.');
+  }
+
+  const resolvedDir = path.resolve(dirPath);
+  let dirStat;
+  try {
+    dirStat = await fs.promises.stat(resolvedDir);
+  } catch (err) {
+    throw new Error(`Klasör bulunamadı veya erişilemedi: "${resolvedDir}"`);
+  }
+
+  if (!dirStat.isDirectory()) {
+    throw new Error(`Belirtilen hedef bir klasör değil: "${resolvedDir}"`);
+  }
+
+  let entries;
+  try {
+    entries = await fs.promises.readdir(resolvedDir, { withFileTypes: true });
+  } catch (err) {
+    throw new Error(`Klasör okunamadı: "${resolvedDir}". (${err.message})`);
+  }
+
+  const fileStats = [];
+  for (const entry of entries) {
+    if (entry.isFile() || entry.isSymbolicLink()) {
+      const ext = path.extname(entry.name).toLowerCase();
+      if (isSupportedExtension(ext)) {
+        const fullPath = path.join(resolvedDir, entry.name);
+        try {
+          const st = await fs.promises.stat(fullPath);
+          fileStats.push({
+            name: entry.name,
+            path: fullPath,
+            ext,
+            size: st.size,
+            mtime: st.mtimeMs,
+          });
+        } catch (_) {
+          // Skip inaccessible file
+        }
+      }
+    }
+  }
+
+  fileStats.sort((a, b) => naturalCollator.compare(a.name, b.name));
+
+  return {
+    directory: resolvedDir,
+    files: fileStats,
+  };
+}
+
+/**
  * Filter CLI argv array to find target file path
  * @param {string[]} argv 
  * @returns {string|null}
@@ -156,6 +229,8 @@ module.exports = {
   isSupportedExtension,
   inspectFile,
   scanDirectory,
+  getDirectoryFileStats,
   parseArgv,
   SUPPORTED_EXTENSIONS,
 };
+

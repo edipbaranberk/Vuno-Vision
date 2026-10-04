@@ -803,5 +803,86 @@ export class CanvasViewport {
     const data = this.ctx.getImageData(canvasX, canvasY, 1, 1).data;
     return { r: data[0], g: data[1], b: data[2], a: data[3] };
   }
+
+  /**
+   * Forward coordinate mapping from source image pixels to screen CSS coordinates
+   * @param {number} imgX 
+   * @param {number} imgY 
+   * @returns {{ x: number, y: number }}
+   */
+  imageToScreenPoint(imgX, imgY) {
+    if (!this.image) return { x: 0, y: 0 };
+    const { width: EW, height: EH, cropX, cropY, cropW, cropH } = this.getEffectiveDimensions();
+    const { rotation, flipX, flipY, straighten } = this.editState;
+    const CX = cropX + cropW / 2;
+    const CY = cropY + cropH / 2;
+
+    // 1. Relative to crop center
+    let x1 = imgX - CX;
+    let y1 = imgY - CY;
+
+    // 2. Flip
+    let x2 = flipX ? -x1 : x1;
+    let y2 = flipY ? -y1 : y1;
+
+    // 3. Rotation + straighten
+    const totalAngleRad = ((rotation + straighten) * Math.PI) / 180;
+    const cosA = Math.cos(totalAngleRad);
+    const sinA = Math.sin(totalAngleRad);
+
+    const x3 = x2 * cosA - y2 * sinA;
+    const y3 = x2 * sinA + y2 * cosA;
+
+    // 4. Output frame center
+    const x4 = x3 + EW / 2;
+    const y4 = y3 + EH / 2;
+
+    // 5. Viewport transform
+    const cssX = x4 * this.scale + this.offsetX;
+    const cssY = y4 * this.scale + this.offsetY;
+
+    return { x: cssX, y: cssY };
+  }
+
+  /**
+   * Reverse coordinate mapping from screen CSS coordinates to source image pixels
+   * @param {number} screenX 
+   * @param {number} screenY 
+   * @returns {{ x: number, y: number }}
+   */
+  screenToImagePoint(screenX, screenY) {
+    if (!this.image) return { x: 0, y: 0 };
+    const { width: EW, height: EH, cropX, cropY, cropW, cropH } = this.getEffectiveDimensions();
+    const { rotation, flipX, flipY, straighten } = this.editState;
+    const CX = cropX + cropW / 2;
+    const CY = cropY + cropH / 2;
+
+    // 1. Invert viewport transform
+    const x4 = (screenX - this.offsetX) / this.scale;
+    const y4 = (screenY - this.offsetY) / this.scale;
+
+    // 2. Relative to output frame center
+    const x3 = x4 - EW / 2;
+    const y3 = y4 - EH / 2;
+
+    // 3. Invert rotation + straighten
+    const totalAngleRad = ((rotation + straighten) * Math.PI) / 180;
+    const cosA = Math.cos(totalAngleRad);
+    const sinA = Math.sin(totalAngleRad);
+
+    const x2 = x3 * cosA + y3 * sinA;
+    const y2 = -x3 * sinA + y3 * cosA;
+
+    // 4. Invert flip
+    const x1 = flipX ? -x2 : x2;
+    const y1 = flipY ? -y2 : y2;
+
+    // 5. Invert crop center
+    const imgX = x1 + CX;
+    const imgY = y1 + CY;
+
+    return { x: imgX, y: imgY };
+  }
 }
+
 

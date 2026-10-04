@@ -1,6 +1,7 @@
 const { protocol, net } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const { isRawExtension, extractRawPreview } = require('./raw-decoder.cjs');
 
 // Whitelisted directories currently authorized for vuno:// access
 const authorizedDirectories = new Set();
@@ -75,6 +76,23 @@ function setupProtocolHandler() {
         return new Response('Forbidden: Unauthorized directory access', { status: 403 });
       }
 
+      // Check if target is a camera RAW file
+      const ext = path.extname(targetPathLower);
+      if (isRawExtension(ext)) {
+        try {
+          const previewBuffer = await extractRawPreview(targetPath);
+          return new Response(previewBuffer, {
+            status: 200,
+            headers: {
+              'Content-Type': 'image/jpeg',
+              'Content-Length': previewBuffer.length.toString(),
+            },
+          });
+        } catch (_) {
+          // If preview extraction failed, fallback to native fetch
+        }
+      }
+
       // Stream the local file safely via Electron net.fetch
       const fileUrl = pathToFileURL(targetPath).toString();
       return await net.fetch(fileUrl);
@@ -84,8 +102,27 @@ function setupProtocolHandler() {
   });
 }
 
+/**
+ * Check if a file path is within any authorized directory
+ * @param {string} filePath 
+ * @returns {boolean}
+ */
+function isPathAuthorized(filePath) {
+  if (!filePath || typeof filePath !== 'string') return false;
+  const normalized = path.resolve(filePath).toLowerCase();
+  for (const authDir of authorizedDirectories) {
+    if (normalized.startsWith(authDir)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 module.exports = {
   registerScheme,
   setupProtocolHandler,
   authorizeDirectory,
+  isPathAuthorized,
+  authorizedDirectories,
 };
+

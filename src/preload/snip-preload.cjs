@@ -1,0 +1,49 @@
+/**
+ * Vuno Vision - Preload script for Snipping Overlay Window
+ */
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('electronSnip', {
+  getInitData: () => {
+    return ipcRenderer.invoke('snip:getInitData');
+  },
+  onInit: (callback) => {
+    ipcRenderer.once('snip:init', (_event, dataUrl) => {
+      if (typeof callback === 'function') callback(dataUrl);
+    });
+  },
+  complete: (result) => {
+    ipcRenderer.send('snip:done', result);
+  },
+  copy: (result) => {
+    ipcRenderer.send('snip:copy', result);
+  },
+  upload: (result) => {
+    return ipcRenderer.invoke('snip:upload', result);
+  },
+  finishUpload: (url) => {
+    ipcRenderer.send('snip:finishUpload', url);
+  },
+  openExternal: (url) => {
+    ipcRenderer.send('snip:openExternal', url);
+  },
+  pin: (result) => {
+    ipcRenderer.send('snip:pin', result);
+  },
+  recordMode: (bounds) => {
+    ipcRenderer.send('snip:recordMode', bounds);
+  },
+  previewMode: () => {
+    ipcRenderer.send('snip:previewMode');
+  },
+  saveVideo: (params) => {
+    return ipcRenderer.invoke('snip:saveVideo', params);
+  },
+  copyText: (text) => {
+    ipcRenderer.send('snip:copyText', text);
+  },
+  cancel: () => {
+    ipcRenderer.send('snip:cancel');
+  }
+});

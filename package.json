@@ -9,8 +9,10 @@
     "dev:vite": "vite",
     "dev:electron": "wait-on tcp:5173 && cross-env NODE_ENV=development electron .",
     "build": "vite build",
-    "test": "node scripts/test-file-system.cjs && node scripts/test-single-instance.cjs && electron scripts/test-renderer-viewport.cjs && electron scripts/test-heic-worker.cjs && electron scripts/test-large-image-ux.cjs && electron scripts/test-filmstrip.cjs && electron scripts/test-metadata-color-picker.cjs && electron scripts/test-edit-engine.cjs && electron scripts/test-export-engine.cjs && npm run test:smoke",
+    "pack": "node scripts/pack-app.cjs",
+    "test": "node scripts/test-file-system.cjs && node scripts/test-single-instance.cjs && electron scripts/test-renderer-viewport.cjs && electron scripts/test-heic-worker.cjs && electron scripts/test-large-image-ux.cjs && electron scripts/test-filmstrip.cjs && electron scripts/test-metadata-color-picker.cjs && electron scripts/test-edit-engine.cjs && electron scripts/test-export-engine.cjs && electron scripts/test-smart-gallery.cjs && node scripts/test-ocr-engine.cjs && node scripts/test-raw-engine.cjs && node scripts/test-batch-engine.cjs && node scripts/test-magic-eraser.cjs && node scripts/test-windows-integration.cjs && node scripts/test-presentation-integration.cjs && npm run test:smoke",
     "test:smoke": "cross-env TEST_SMOKE=1 NODE_ENV=production electron .",
+
     "dist": "npm run build && electron-builder --win",
     "dist:portable": "npm run build && electron-builder --win portable"
   },
@@ -23,14 +25,17 @@
     "files": [
       "dist/**/*",
       "src/main/**/*",
-      "src/preload/**/*"
+      "src/preload/**/*",
+      "build/**/*"
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         "nsis",
         "portable"
       ]
     },
+
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,

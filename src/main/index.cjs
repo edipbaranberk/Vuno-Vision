@@ -1,17 +1,53 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeImage, globalShortcut } = require('electron');
+const fs = require('fs');
 const path = require('path');
-const { registerScheme, setupProtocolHandler, authorizeDirectory } = require('./protocol.cjs');
-const { scanDirectory, parseArgv, inspectFile } = require('./file-system.cjs');
+
+function dlog(msg) {
+  if (process.env.VUNO_VISION_DEBUG) {
+    try {
+      const dbgPath = path.join(app.getPath('userData'), 'vuno_debug.log');
+      fs.appendFileSync(dbgPath, `[${new Date().toISOString()}] ${msg}\n`);
+    } catch (e) {}
+  }
+}
+
+const { registerScheme, setupProtocolHandler, authorizeDirectory, authorizedDirectories } = require('./protocol.cjs');
+const { scanDirectory, parseArgv, inspectFile, getDirectoryFileStats } = require('./file-system.cjs');
 const { handleShowSaveDialog, handleSaveExportedFile, handleShowInFolder } = require('./export.cjs');
+const { computeFileSha256, findExactDuplicates, handleSafeTrashFile } = require('./smart-gallery-backend.cjs');
+const { handleRecognizeText } = require('./ocr-backend.cjs');
+const {
+  captureScreen,
+  readClipboardImage,
+  writeClipboardImage,
+  registerContextMenu,
+  unregisterContextMenu,
+  isContextMenuRegistered,
+  registerDefaultViewer,
+  checkLivePhotoCompanion,
+} = require('./windows-integration.cjs');
+const { launchSnipper } = require('./snipper.cjs');
+const { uploadImage } = require('./uploader.cjs');
+const { createPinWindow, setupPinIPC } = require('./floating-pin.cjs');
+
+dlog('2. Modules required successfully.');
 
 // Register custom privileged scheme before app ready
-registerScheme();
+try {
+  registerScheme();
+  dlog('3. registerScheme completed.');
+} catch (e) {
+  dlog('ERROR in registerScheme: ' + e.message);
+}
 
 // Single instance lock
 const gotTheLock = app.requestSingleInstanceLock();
+dlog('4. requestSingleInstanceLock returned: ' + gotTheLock);
 if (!gotTheLock) {
+  dlog('5. Lock NOT acquired. Calling app.quit().');
   app.quit();
 } else {
+  dlog('5. Lock ACQUIRED.');
   let mainWindow = null;
   let activeState = null;
   let pendingFileToOpen = parseArgv(process.argv);
@@ -42,25 +78,50 @@ if (!gotTheLock) {
   }
 
   function createWindow() {
-    mainWindow = new BrowserWindow({
-      width: 1240,
-      height: 820,
-      minWidth: 720,
-      minHeight: 500,
-      frame: false,
-      titleBarStyle: 'hidden',
-      backgroundMaterial: 'mica',
-      backgroundColor: '#00000000',
-      show: false,
-      webPreferences: {
-        preload: path.join(__dirname, '../preload/index.cjs'),
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: true,
-        webSecurity: true,
-        spellcheck: false,
-      },
-    });
+    dlog('6. createWindow entered.');
+    let iconPath = path.join(__dirname, '../../build/icon.ico');
+    if (!fs.existsSync(iconPath)) {
+      iconPath = path.join(process.resourcesPath, 'icon.ico');
+    }
+    dlog('7. iconPath resolved to: ' + iconPath + ' (exists: ' + fs.existsSync(iconPath) + ')');
+
+    let appIcon = undefined;
+    try {
+      if (fs.existsSync(iconPath)) {
+        appIcon = nativeImage.createFromPath(iconPath);
+      }
+    } catch (e) {
+      dlog('Warning: nativeImage error: ' + e.message);
+    }
+
+    dlog('8. Instantiating BrowserWindow...');
+    try {
+      mainWindow = new BrowserWindow({
+        width: 1240,
+        height: 820,
+        minWidth: 720,
+        minHeight: 500,
+        frame: false,
+        titleBarStyle: 'hidden',
+        backgroundMaterial: 'mica',
+        backgroundColor: '#00000000',
+        icon: appIcon || iconPath,
+        show: false,
+        webPreferences: {
+          preload: path.join(__dirname, '../preload/index.cjs'),
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: true,
+          webSecurity: true,
+          spellcheck: false,
+        },
+      });
+      dlog('9. BrowserWindow created! ID: ' + mainWindow.id);
+    } catch (e) {
+      dlog('CRITICAL ERROR creating BrowserWindow: ' + e.message + '\n' + e.stack);
+      return;
+    }
+
 
     // Window controls handlers
     ipcMain.handle('window:minimize', () => {
@@ -79,7 +140,12 @@ if (!gotTheLock) {
     });
 
     ipcMain.handle('window:close', () => {
-      if (mainWindow) mainWindow.close();
+      try {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.destroy();
+        }
+      } catch (_) {}
+      app.exit(0);
     });
 
     ipcMain.handle('window:isMaximized', () => {
@@ -109,7 +175,10 @@ if (!gotTheLock) {
         title: 'Görsel Seç',
         properties: ['openFile'],
         filters: [
-          { name: 'Tüm Desteklenen Görseller', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif'] },
+          { name: 'Tüm Desteklenen Görseller', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif', 'arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
+          { name: 'Kamera RAW Dosyaları (*.arw, *.cr2, *.cr3, *.nef, *.dng, *.raf)', extensions: ['arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
+          { name: 'Standart Görseller (*.jpg, *.png, *.webp, *.heic)', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'avif', 'bmp'] },
+          { name: 'Tüm Dosyalar', extensions: ['*'] }
         ],
       });
       if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
@@ -183,6 +252,130 @@ if (!gotTheLock) {
       return handleShowInFolder(targetPath);
     });
 
+    // Batch Converter folder and multi-file picker handlers
+    ipcMain.handle('batch:selectFolder', async (_event, defaultPath) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return null;
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'Dışa Aktarma Hedef Klasörünü Seçin',
+        defaultPath: defaultPath || undefined,
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
+        authorizeDirectory(result.filePaths[0]);
+        return result.filePaths[0];
+      }
+      return null;
+    });
+
+    ipcMain.handle('batch:selectFiles', async () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return null;
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'Dönüştürülecek Görselleri Seçin',
+        properties: ['openFile', 'multiSelections'],
+        filters: [
+          { name: 'Tüm Desteklenen Görseller', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif', 'arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
+          { name: 'HEIC / HEIF Görseller', extensions: ['heic', 'heif'] },
+          { name: 'Kamera RAW Dosyaları', extensions: ['arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
+          { name: 'Tüm Dosyalar', extensions: ['*'] }
+        ]
+      });
+      if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
+        for (const fp of result.filePaths) {
+          authorizeDirectory(path.dirname(fp));
+        }
+        return result.filePaths;
+      }
+      return null;
+    });
+
+    // Smart Gallery & Safe Recycle Bin Handlers
+    ipcMain.handle('smartGallery:scanDirectoryFiles', async (_event, dirPath) => {
+      try {
+        const stats = await getDirectoryFileStats(dirPath);
+        authorizeDirectory(stats.directory);
+        return { success: true, ...stats };
+      } catch (err) {
+        return { success: false, error: err.message, directory: dirPath, files: [] };
+      }
+    });
+
+    ipcMain.handle('smartGallery:findExactDuplicates', async (_event, files) => {
+      try {
+        const groups = await findExactDuplicates(files);
+        return { success: true, groups };
+      } catch (err) {
+        return { success: false, error: err.message, groups: [] };
+      }
+    });
+
+    ipcMain.handle('smartGallery:computeSha256', async (_event, filePath) => {
+      try {
+        const sha256 = await computeFileSha256(filePath);
+        return { success: true, sha256 };
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
+    });
+
+    ipcMain.handle('smartGallery:trashFile', async (_event, targetPath) => {
+      return await handleSafeTrashFile(targetPath, authorizedDirectories);
+    });
+
+    // Live Text / Windows Native OCR Handler
+    ipcMain.handle('ocr:recognize', async (_event, params) => {
+      try {
+        const res = await handleRecognizeText(params);
+        return { success: true, ...res };
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
+    });
+
+    // Windows Integration, Screen Snipping, Clipboard & Live Photos
+    ipcMain.handle('screen:capture', async () => {
+      launchSnipper(mainWindow);
+      return { success: true };
+    });
+
+    ipcMain.handle('clipboard:read', () => {
+      return readClipboardImage();
+    });
+
+    ipcMain.handle('clipboard:write', (_event, dataUrl) => {
+      return writeClipboardImage(dataUrl);
+    });
+
+    ipcMain.handle('win:registerContextMenu', async () => {
+      return await registerContextMenu();
+    });
+
+    ipcMain.handle('win:unregisterContextMenu', async () => {
+      return await unregisterContextMenu();
+    });
+
+    ipcMain.handle('win:isContextMenuRegistered', async () => {
+      return await isContextMenuRegistered();
+    });
+
+    ipcMain.handle('win:registerDefaultViewer', async () => {
+      return await registerDefaultViewer();
+    });
+
+    ipcMain.handle('livePhoto:check', (_event, imagePath) => {
+      return checkLivePhotoCompanion(imagePath);
+    });
+
+    ipcMain.handle('image:upload', async (_event, dataUrl, filename) => {
+      return await uploadImage(dataUrl, filename);
+    });
+
+    setupPinIPC(() => mainWindow);
+
+    ipcMain.handle('pin:create', (_event, params) => {
+      const pinWin = createPinWindow(params, mainWindow);
+      return { success: Boolean(pinWin) };
+    });
+
     mainWindow.on('maximize', () => {
       mainWindow?.webContents.send('window:stateChange', true);
     });
@@ -193,14 +386,36 @@ if (!gotTheLock) {
 
     // Load URL depending on environment
     const isDev = process.env.NODE_ENV === 'development';
+    dlog('10. Loading app. isDev: ' + isDev);
     if (isDev) {
       mainWindow.loadURL('http://localhost:5173');
     } else {
-      mainWindow.loadFile(path.join(__dirname, '../../dist/index.html'));
+      const htmlFile = path.join(__dirname, '../../dist/index.html');
+      dlog('10. Loading file: ' + htmlFile);
+      mainWindow.loadFile(htmlFile).then(() => {
+        dlog('11. loadFile promise resolved.');
+      }).catch(err => {
+        dlog('CRITICAL: loadFile rejected: ' + err.message);
+      });
     }
 
+    mainWindow.webContents.on('did-fail-load', (e, code, desc, url) => {
+      dlog('CRITICAL: did-fail-load: code=' + code + ' desc=' + desc + ' url=' + url);
+    });
+
+    mainWindow.webContents.on('render-process-gone', (e, details) => {
+      dlog('CRITICAL: render-process-gone: ' + JSON.stringify(details));
+    });
+
+    mainWindow.webContents.on('console-message', (e, lvl, msg, line, src) => {
+      dlog('RENDERER: ' + msg + ' (' + src + ':' + line + ')');
+    });
+
     mainWindow.once('ready-to-show', async () => {
+      dlog('12. ready-to-show fired! Showing window...');
       mainWindow.show();
+      mainWindow.focus();
+      dlog('Window state: visible=' + mainWindow.isVisible() + ' minimized=' + mainWindow.isMinimized() + ' bounds=' + JSON.stringify(mainWindow.getBounds()));
 
       // If a file was passed via argv on startup, load it now
       if (pendingFileToOpen) {
@@ -219,25 +434,68 @@ if (!gotTheLock) {
       }
     });
 
+    // Safety fallback: if ready-to-show is delayed, force show after 800ms
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+        dlog('FALLBACK: ready-to-show timed out, forcing mainWindow.show()');
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    }, 800);
+
+    // Register Global System Hotkeys for Screen Snipper (Works anywhere in Windows!)
+    const registerGlobalShortcuts = () => {
+      const shortcuts = ['Insert', 'CommandOrControl+Shift+S', 'PrintScreen'];
+      for (const key of shortcuts) {
+        try {
+          if (!globalShortcut.isRegistered(key)) {
+            const ok = globalShortcut.register(key, () => {
+              dlog(`Global shortcut triggered: ${key}`);
+              launchSnipper(mainWindow);
+            });
+            dlog(`Registered global shortcut '${key}': ${ok}`);
+          }
+        } catch (e) {
+          dlog(`Failed to register global shortcut '${key}': ${e.message}`);
+        }
+      }
+    };
+
+    registerGlobalShortcuts();
+
+    mainWindow.on('close', () => {
+      app.exit(0);
+    });
+
     mainWindow.on('closed', () => {
       mainWindow = null;
+      app.exit(0);
     });
   }
 
-  // Second instance request: bring window to front and open requested file
+  // Second instance request: bring window to front or recreate if closed
   app.on('second-instance', async (_event, commandLine) => {
-    if (mainWindow) {
+    dlog('second-instance event received! commandLine: ' + JSON.stringify(commandLine));
+    if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
       mainWindow.focus();
 
       const newFilePath = parseArgv(commandLine);
       if (newFilePath) {
         await loadFileAndDirectory(newFilePath);
       }
+    } else {
+      dlog('second-instance: mainWindow was destroyed/null. Recreating window...');
+      createWindow();
     }
   });
 
   app.whenReady().then(() => {
+    dlog('app.whenReady() triggered! Initializing protocol and window...');
+    try {
+      app.setAppUserModelId('com.vunosoftware.vunovision');
+    } catch (_) {}
     setupProtocolHandler();
     createWindow();
 
@@ -246,9 +504,13 @@ if (!gotTheLock) {
     });
   });
 
+  app.on('will-quit', () => {
+    try {
+      globalShortcut.unregisterAll();
+    } catch (_) {}
+  });
+
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-      app.quit();
-    }
+    app.exit(0);
   });
 }

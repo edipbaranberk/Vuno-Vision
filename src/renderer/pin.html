@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vuno Vision - İğnelenmiş Referans</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    .pin-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1.5px solid rgba(56, 189, 248, 0.4);
+      background: rgba(10, 15, 26, 0.88);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75), 0 0 20px rgba(56, 189, 248, 0.15);
+      backdrop-filter: blur(20px);
+      -webkit-app-region: drag;
+    }
+
+    .pin-container:hover {
+      border-color: rgba(56, 189, 248, 0.7);
+    }
+
+    /* Pinned image */
+    .pin-img-wrapper {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .pin-img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      transition: transform 0.1s ease-out;
+    }
+
+    /* Hover Toolbar */
+    .pin-toolbar {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: rgba(8, 12, 22, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 9999px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      -webkit-app-region: no-drag;
+      z-index: 100;
+    }
+
+    .pin-container:hover .pin-toolbar {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .pin-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pin-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pin-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border: none;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.15s ease;
+    }
+
+    .pin-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      transform: scale(1.05);
+    }
+
+    .pin-btn-close:hover {
+      background: rgba(239, 68, 68, 0.4);
+      color: #ffffff;
+    }
+
+    .pin-btn-active {
+      background: rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.6);
+    }
+
+    /* Opacity Slider HUD */
+    .pin-slider-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+
+    .pin-slider {
+      width: 60px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.2);
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    .pin-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+    }
+
+    /* Resize Grip at bottom right */
+    .pin-resize-grip {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      width: 14px;
+      height: 14px;
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    /* Ghost mode HUD indicator */
+    .ghost-toast {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 10px;
+      background: rgba(14, 165, 233, 0.9);
+      border-radius: 9999px;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      display: none;
+      pointer-events: none;
+      z-index: 90;
+    }
+  </style>
+</head>
+<body>
+  <div class="pin-container" id="pin-container">
+    <div class="pin-toolbar" id="pin-toolbar">
+      <span class="pin-title" id="pin-title">Referans Görsel</span>
+
+      <div class="pin-actions">
+        <div class="pin-slider-group">
+          <span>%</span>
+          <input type="range" id="opacity-slider" class="pin-slider" min="20" max="100" value="100" title="Opaklık / Saydamlık Ayarı" />
+        </div>
+
+        <button type="button" class="pin-btn" id="btn-ghost" title="Hayalet / Tıklama Geçişi Modu (Tıklamalar arkaya geçer)">
+          👻
+        </button>
+
+        <button type="button" class="pin-btn" id="btn-open-vision" title="Vuno Vision'da Tam Aç">
+          ↗
+        </button>
+
+        <button type="button" class="pin-btn pin-btn-close" id="btn-close" title="İğneyi Kapat">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <div class="pin-img-wrapper" id="img-wrapper">
+      <img id="pin-img" class="pin-img" alt="" style="display:none;" />
+      <video id="pin-video" class="pin-img" autoplay loop controls muted playsinline style="display:none;"></video>
+    </div>
+
+    <div class="ghost-toast" id="ghost-toast">Hayalet Mod Açık</div>
+
+    <!-- Resize Grip Icon -->
+    <svg class="pin-resize-grip" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
+      <line x1="20" y1="14" x2="14" y2="20"></line>
+      <line x1="20" y1="8" x2="8" y2="20"></line>
+    </svg>
+  </div>
+
+  <script>
+    let currentData = null;
+    let isGhost = false;
+    let zoomLevel = 1.0;
+
+    const pinImg = document.getElementById('pin-img');
+    const pinVideo = document.getElementById('pin-video');
+    const pinTitle = document.getElementById('pin-title');
+    const opacitySlider = document.getElementById('opacity-slider');
+    const btnGhost = document.getElementById('btn-ghost');
+    const btnOpenVision = document.getElementById('btn-open-vision');
+    const btnClose = document.getElementById('btn-close');
+    const ghostToast = document.getElementById('ghost-toast');
+    const pinContainer = document.getElementById('pin-container');
+
+    window.pinApi.onInit((data) => {
+      if (!data || !data.dataUrl || data.dataUrl.length < 50) {
+        window.pinApi.close();
+        return;
+      }
+      currentData = data;
+      pinTitle.textContent = data.title || 'Referans';
+      const isVideo = data.isVideo || (data.dataUrl && data.dataUrl.startsWith('data:video/')) || (data.filePath && /\.(mp4|webm|mkv|mov)$/i.test(data.filePath));
+      if (isVideo) {
+        pinImg.style.display = 'none';
+        pinVideo.style.display = 'block';
+        pinVideo.src = data.dataUrl;
+      } else {
+        pinVideo.style.display = 'none';
+        pinImg.onload = () => {
+          pinImg.style.display = 'block';
+        };
+        pinImg.onerror = () => {
+          window.pinApi.close();
+        };
+        pinImg.src = data.dataUrl;
+      }
+    });
+
+    opacitySlider.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10) / 100;
+      window.pinApi.setOpacity(val);
+    });
+
+    btnGhost.addEventListener('click', () => {
+      isGhost = !isGhost;
+      btnGhost.classList.toggle('pin-btn-active', isGhost);
+      window.pinApi.setClickThrough(isGhost);
+
+      if (isGhost) {
+        ghostToast.style.display = 'block';
+        setTimeout(() => { ghostToast.style.display = 'none'; }, 2000);
+      }
+    });
+
+    btnOpenVision.addEventListener('click', () => {
+      window.pinApi.openInVision(currentData ? currentData.filePath : null);
+    });
+
+    btnClose.addEventListener('click', () => {
+      window.pinApi.close();
+    });
+
+    // Mouse wheel zoom
+    window.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      zoomLevel = Math.max(0.5, Math.min(3.0, zoomLevel + delta));
+      pinImg.style.transform = `scale(${zoomLevel})`;
+      pinVideo.style.transform = `scale(${zoomLevel})`;
+    }, { passive: false });
+  </script>
+</body>
+</html>

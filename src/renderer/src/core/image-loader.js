@@ -85,13 +85,14 @@ export class ImageLoader {
 
     const ext = filePath.slice(filePath.lastIndexOf('.')).toLowerCase();
     const isHeic = ext === '.heic' || ext === '.heif';
+    const isRaw = ['.arw', '.srf', '.sr2', '.cr2', '.cr3', '.crw', '.nef', '.nrw', '.dng', '.raf', '.orf', '.rw2', '.pef'].includes(ext);
 
     // Route 1: Apple HEIC/HEIF via dedicated Web Worker
     if (isHeic) {
       return await this._loadViaHeicWorker(blob, filePath, signal);
     }
 
-    // Route 2: Native Chromium formats with EXIF orientation
+    // Route 2: Native formats & Camera RAW embedded previews
     try {
       const bitmap = await createImageBitmap(blob, {
         imageOrientation: 'from-image',
@@ -103,6 +104,7 @@ export class ImageLoader {
         height: bitmap.height,
         path: filePath,
         isHeic: false,
+        isRaw,
       };
     } catch (err) {
       // Route 3: Vector graphics (SVG) or atypical headers fallback

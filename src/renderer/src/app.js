@@ -17,6 +17,25 @@ import { EditState, EditHistory, EditStateManager } from './core/edit-state.js';
 import { CropTool } from './components/crop-tool.js';
 import { ExportEngine } from './core/export-engine.js';
 import { ExportDialog } from './components/export-dialog.js';
+import { SmartGallery } from './components/smart-gallery.js';
+import { SmartGalleryEngine } from './core/smart-gallery-engine.js';
+import { SmartGalleryCache } from './core/smart-gallery-cache.js';
+import { BestShotScorer } from './core/best-shot-scorer.js';
+import { SIMILARITY_CONFIG } from './core/similarity-config.js';
+import * as ImageHash from './core/image-hash.js';
+import { LiveTextOverlay } from './components/live-text-overlay.js';
+import { BatchConverterEngine } from './core/batch-converter-engine.js';
+import { BatchDialog } from './components/batch-dialog.js';
+import { MagicEraserEngine } from './core/magic-eraser-engine.js';
+import { MagicEraser } from './components/magic-eraser.js';
+import { LivePhoto } from './components/live-photo.js';
+import { AnimatedPlayer } from './components/animated-player.js';
+import { Slideshow } from './components/slideshow.js';
+import { WinIntegrationDialog } from './components/win-integration-dialog.js';
+import { CompressorDialog } from './components/compressor-dialog.js';
+import { CutoutTool } from './components/cutout-tool.js';
+
+
 
 document.addEventListener('DOMContentLoaded', async () => {
   const api = window.vunoAPI;
@@ -58,19 +77,46 @@ document.addEventListener('DOMContentLoaded', async () => {
   const hudFlipH = document.getElementById('hud-flip-h');
   const hudFlipV = document.getElementById('hud-flip-v');
   const hudCrop = document.getElementById('hud-crop');
+  const hudMagicEraser = document.getElementById('hud-magic-eraser');
   const hudUndo = document.getElementById('hud-undo');
   const hudRedo = document.getElementById('hud-redo');
   const hudReset = document.getElementById('hud-reset');
+  const hudSmartGallery = document.getElementById('hud-smart-gallery');
+  const hudBatchConvert = document.getElementById('hud-batch-convert');
+  const hudOcr = document.getElementById('hud-ocr');
+  const hudSnip = document.getElementById('hud-snip');
+  const hudSlideshow = document.getElementById('hud-slideshow');
   const hudSave = document.getElementById('hud-save');
+
+  // Titlebar quick buttons & Welcome box buttons
+  const btnQuickSnip = document.getElementById('btn-quick-snip');
+  const btnQuickPaste = document.getElementById('btn-quick-paste');
+  const btnQuickWinIntegration = document.getElementById('btn-quick-win-integration');
+  const btnQuickPin = document.getElementById('btn-quick-pin');
+  const btnQuickCompress = document.getElementById('btn-quick-compress');
+  const btnQuickCutout = document.getElementById('btn-quick-cutout');
+  const hudCutout = document.getElementById('hud-cutout');
+  const hudCompress = document.getElementById('hud-compress');
+  const hudPin = document.getElementById('hud-pin');
+  const welcomeSnipBtn = document.getElementById('welcome-snip-btn');
+  const welcomePasteBtn = document.getElementById('welcome-paste-btn');
 
   // Filmstrip container element
   const filmstripContainer = document.getElementById('filmstrip-container');
 
-  // Metadata, Color Picker, Crop, and Export containers
+  // Metadata, Color Picker, Crop, Magic Eraser, Export, Batch, and Smart Gallery containers
   const metadataPanelContainer = document.getElementById('metadata-panel-container');
   const colorPickerContainer = document.getElementById('color-picker-container');
   const cropToolContainer = document.getElementById('crop-tool-container');
+  const magicEraserContainer = document.getElementById('magic-eraser-container');
+  const livePhotoContainer = document.getElementById('live-photo-container');
+  const animatedFramesContainer = document.getElementById('animated-frames-container');
+  const slideshowContainer = document.getElementById('slideshow-container');
+  const winIntegrationContainer = document.getElementById('win-integration-container');
   const exportDialogContainer = document.getElementById('export-dialog-container');
+  const batchDialogContainer = document.getElementById('batch-dialog-container');
+  const smartGalleryContainer = document.getElementById('smart-gallery-container');
+
 
   // Drag & Drop / Toast / Save Toast
   const dropOverlay = document.getElementById('drop-overlay');
@@ -174,6 +220,566 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   hudSave?.addEventListener('click', () => triggerExport());
 
+  // Initialize Smart Gallery & Duplicate Detection System
+  const smartGallery = new SmartGallery(smartGalleryContainer, loader, (targetPath) => {
+    displayImage(targetPath);
+  });
+
+  function toggleSmartGallery() {
+    if (smartGallery.isOpen) {
+      smartGallery.close();
+    } else {
+      const dir = galleryState?.directory || (galleryState?.current ? galleryState.current.dir : null);
+      smartGallery.open(dir, galleryState?.files);
+    }
+    updateSmartGalleryHudState();
+  }
+
+  function updateSmartGalleryHudState() {
+    if (hudSmartGallery) {
+      hudSmartGallery.classList.toggle('active', smartGallery.isOpen);
+    }
+  }
+
+  hudSmartGallery?.addEventListener('click', () => toggleSmartGallery());
+
+  // Live Text / Windows Native OCR Overlay Engine
+  const liveTextOverlay = new LiveTextOverlay({
+    viewport,
+    api,
+    onToast: (msg) => showInfoToast(msg),
+  });
+
+  async function toggleOcr() {
+    if (!galleryState || !galleryState.current) return;
+    await liveTextOverlay.toggle(galleryState.current.path);
+    updateOcrHudState();
+  }
+
+  function updateOcrHudState() {
+    if (hudOcr) {
+      hudOcr.classList.toggle('active', liveTextOverlay.isOpen);
+    }
+  }
+
+  hudOcr?.addEventListener('click', () => toggleOcr());
+
+  // Initialize Toplu Dönüştürücü / Batch Converter Engine & Dialog
+  const batchDialog = new BatchDialog(batchDialogContainer, loader, ({ outputDir, stats }) => {
+    lastSavedPath = outputDir;
+    showSaveSuccessToast(outputDir);
+    if (api && typeof api.refreshDirectory === 'function') {
+      api.refreshDirectory();
+    }
+  });
+
+  function toggleBatchConverter() {
+    if (batchDialog.isOpen) {
+      batchDialog.close();
+    } else {
+      const dir = galleryState?.directory || (galleryState?.current ? galleryState.current.dir : null);
+      batchDialog.open(dir, galleryState?.files);
+    }
+    updateBatchHudState();
+  }
+
+  function updateBatchHudState() {
+    if (hudBatchConvert) {
+      hudBatchConvert.classList.toggle('active', batchDialog.isOpen);
+    }
+  }
+
+  hudBatchConvert?.addEventListener('click', () => toggleBatchConverter());
+
+  // Initialize On-Device AI Magic Eraser
+  const inpaintHistoryMap = new Map();
+
+  function getInpaintHistory(filePath) {
+    if (!inpaintHistoryMap.has(filePath)) {
+      inpaintHistoryMap.set(filePath, { past: [], future: [] });
+    }
+    return inpaintHistoryMap.get(filePath);
+  }
+
+  const magicEraser = new MagicEraser(magicEraserContainer, viewport, (newBitmap) => {
+    if (!galleryState || !galleryState.current) return;
+    const filePath = galleryState.current.path;
+    const history = getInpaintHistory(filePath);
+
+    if (viewport.image && viewport.image.bitmap) {
+      history.past.push(viewport.image.bitmap);
+    }
+    history.future = [];
+
+    const updatedImg = {
+      ...viewport.image,
+      bitmap: newBitmap,
+      width: newBitmap.width,
+      height: newBitmap.height,
+    };
+
+    cache.set(filePath, updatedImg, preloadManager.getProtectedPaths(), 'high');
+    viewport.setImage(updatedImg, false, false);
+    updateEditHudState();
+    showInfoToast('Nesne başarıyla silindi (Geri almak için Ctrl+Z)');
+  });
+
+  function toggleMagicEraser() {
+    if (magicEraser.isOpen) {
+      magicEraser.close();
+    } else {
+      if (cropTool.isOpen) {
+        cropTool.cancel();
+      }
+      magicEraser.open();
+    }
+    updateEraserHudState();
+  }
+
+  function updateEraserHudState() {
+    if (hudMagicEraser) {
+      hudMagicEraser.classList.toggle('active', magicEraser.isOpen);
+    }
+  }
+
+  hudMagicEraser?.addEventListener('click', () => toggleMagicEraser());
+
+  // Initialize Apple Live Photos
+  const livePhoto = new LivePhoto(livePhotoContainer, api, viewport);
+
+  // Initialize Animated GIF / WebP / APNG Frame Player
+  async function handleExportCurrentFrame() {
+    if (!viewport.image) return;
+    try {
+      const { width: EW, height: EH } = viewport.getEffectiveDimensions();
+      const offscreen = document.createElement('canvas');
+      offscreen.width = EW;
+      offscreen.height = EH;
+      const oCtx = offscreen.getContext('2d');
+      oCtx.drawImage(viewport.image.bitmap, 0, 0, EW, EH);
+      const dataUrl = offscreen.toDataURL('image/png');
+      const base64Data = dataUrl.split(',')[1];
+      const defaultName = (viewport.image.name || 'animasyon').replace(/\.[^/.]+$/, '') + '_kare.png';
+      const saveRes = await api.showSaveDialog({
+        title: 'Animasyon Karesini Kaydet',
+        defaultPath: defaultName,
+        filters: [{ name: 'PNG Görseli', extensions: ['png'] }]
+      });
+      if (!saveRes.canceled && saveRes.filePath) {
+        await api.saveExportedFile({ targetPath: saveRes.filePath, base64Data });
+        showSaveSuccessToast(saveRes.filePath);
+      }
+    } catch (err) {
+      showError('Kare kaydedilemedi: ' + err.message);
+    }
+  }
+
+  const animatedPlayer = new AnimatedPlayer(animatedFramesContainer, viewport, api, () => handleExportCurrentFrame());
+
+  // Initialize Cinematic Slideshow & Ken Burns Presentation
+  const slideshow = new Slideshow(
+    slideshowContainer,
+    loader,
+    async (dir) => { await navigate(dir); },
+    () => galleryState?.files || []
+  );
+
+  function toggleSlideshow() {
+    if (compressorDialog.isOpen) {
+        compressorDialog.hide();
+        return;
+      }
+      if (cutoutTool.isOpen) {
+        cutoutTool.hide();
+        return;
+      }
+      if (slideshow.isOpen) {
+      slideshow.close();
+    } else {
+      if (viewport.image) {
+        slideshow.open(viewport.image, galleryState?.currentIndex || 0, galleryState?.total || 1);
+      } else {
+        showInfoToast('Slayt gösterisi için önce bir görsel açın');
+      }
+    }
+    if (hudSlideshow) hudSlideshow.classList.toggle('active', slideshow.isOpen);
+  }
+
+  hudSlideshow?.addEventListener('click', () => toggleSlideshow());
+
+  // Initialize Image Compressor Dialog
+  const compressorDialogContainer = document.getElementById('compressor-dialog-container');
+  const compressorDialog = new CompressorDialog(compressorDialogContainer, {
+    onSave: async (info) => {
+      if (!api || !info.blob) return;
+      const res = await api.showSaveDialog({
+        defaultPath: info.suggestedName,
+        filters: [{ name: 'Görseller', extensions: [info.format === 'jpeg' ? 'jpg' : info.format] }]
+      });
+      if (res && res.filePath) {
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const saveRes = await api.saveExportedFile({
+            filePath: res.filePath,
+            dataUrl: reader.result,
+            format: info.format
+          });
+          if (saveRes && saveRes.success) {
+            showSaveSuccessToast(res.filePath);
+            compressorDialog.hide();
+          }
+        };
+        reader.readAsDataURL(info.blob);
+      }
+    },
+    onCopy: async (dataUrl) => {
+      if (api && dataUrl) {
+        await api.writeClipboard(dataUrl);
+        showSaveSuccessToast('Sıkıştırılmış Görsel Panoya Kopyalandı');
+        compressorDialog.hide();
+      }
+    }
+  });
+
+  // Initialize Smart Subject Cutout Tool
+  const cutoutToolContainer = document.getElementById('cutout-tool-container');
+  const cutoutTool = new CutoutTool(cutoutToolContainer, {
+    onSave: async (info) => {
+      if (!api || !info.dataUrl) return;
+      const res = await api.showSaveDialog({
+        defaultPath: info.suggestedName,
+        filters: [{ name: 'PNG Görsel (*.png)', extensions: ['png'] }]
+      });
+      if (res && res.filePath) {
+        const saveRes = await api.saveExportedFile({
+          filePath: res.filePath,
+          dataUrl: info.dataUrl,
+          format: 'png'
+        });
+        if (saveRes && saveRes.success) {
+          showSaveSuccessToast(res.filePath);
+          cutoutTool.hide();
+        }
+      }
+    },
+    onCopy: async (dataUrl) => {
+      if (api && dataUrl) {
+        await api.writeClipboard(dataUrl);
+        showSaveSuccessToast('Saydam PNG Panoya Kopyalandı');
+        cutoutTool.hide();
+      }
+    },
+    onApply: async (dataUrl) => {
+      try {
+        const img = new Image();
+        img.onload = async () => {
+          const bitmap = await createImageBitmap(img);
+          const updatedImg = {
+            ...viewport.image,
+            bitmap,
+            width: bitmap.width,
+            height: bitmap.height
+          };
+          if (galleryState && galleryState.current) {
+            cache.set(galleryState.current.path, updatedImg, preloadManager.getProtectedPaths(), 'high');
+          }
+          viewport.setImage(updatedImg, false, false);
+          showSaveSuccessToast('Saydam Konu Görünüme Uygulandı');
+        };
+        img.src = dataUrl;
+      } catch (err) {
+        console.error('Cutout apply error:', err);
+      }
+    }
+  });
+
+  // Pin Current View to Desktop
+  async function pinCurrentToDesktop() {
+    if (!viewport.image) {
+      showInfoToast('İğnelemek için önce bir görsel açın');
+      return;
+    }
+    try {
+      let dataUrl = null;
+      if (viewport.image.bitmap) {
+        const off = document.createElement('canvas');
+        off.width = viewport.image.width || 480;
+        off.height = viewport.image.height || 360;
+        const octx = off.getContext('2d');
+        octx.drawImage(viewport.image.bitmap, 0, 0);
+        dataUrl = off.toDataURL('image/png');
+      } else if (viewport.image.src) {
+        dataUrl = viewport.image.src;
+      }
+
+      if (dataUrl && api && typeof api.pinImage === 'function') {
+        const title = galleryState?.current?.name || 'Referans';
+        const w = viewport.image.width || 480;
+        const h = viewport.image.height || 360;
+        await api.pinImage({
+          dataUrl,
+          filePath: galleryState?.current?.path || null,
+          title,
+          width: w,
+          height: h
+        });
+        showSaveSuccessToast('Görsel Masaüstüne İğnelendi 📌');
+      }
+    } catch (e) {
+      console.error('Pin error:', e);
+    }
+  }
+
+  // Wire new titlebar & HUD buttons
+  btnQuickPin?.addEventListener('click', () => pinCurrentToDesktop());
+  btnQuickCompress?.addEventListener('click', () => {
+    if (viewport.image) {
+      const helperImg = new Image();
+      helperImg.onload = () => compressorDialog.show(helperImg, galleryState?.current);
+      if (viewport.image.bitmap) {
+        const off = document.createElement('canvas');
+        off.width = viewport.image.width;
+        off.height = viewport.image.height;
+        off.getContext('2d').drawImage(viewport.image.bitmap, 0, 0);
+        helperImg.src = off.toDataURL();
+      } else {
+        helperImg.src = viewport.image.src;
+      }
+    } else {
+      showInfoToast('Sıkıştırmak için önce bir görsel açın');
+    }
+  });
+  btnQuickCutout?.addEventListener('click', () => {
+    if (viewport.image) {
+      const helperImg = new Image();
+      helperImg.onload = () => cutoutTool.show(helperImg);
+      if (viewport.image.bitmap) {
+        const off = document.createElement('canvas');
+        off.width = viewport.image.width;
+        off.height = viewport.image.height;
+        off.getContext('2d').drawImage(viewport.image.bitmap, 0, 0);
+        helperImg.src = off.toDataURL();
+      } else {
+        helperImg.src = viewport.image.src;
+      }
+    } else {
+      showInfoToast('Konuyu ayıklamak için önce bir görsel açın');
+    }
+  });
+
+  hudPin?.addEventListener('click', () => pinCurrentToDesktop());
+  hudCompress?.addEventListener('click', () => btnQuickCompress?.click());
+  hudCutout?.addEventListener('click', () => btnQuickCutout?.click());
+
+  // Initialize Windows 11/12 Integration Modal Dialog
+  const winIntegration = new WinIntegrationDialog(winIntegrationContainer, api, (msg) => showInfoToast(msg));
+  btnQuickWinIntegration?.addEventListener('click', () => winIntegration.open());
+
+  // Screen Snipping Tool & Clipboard Monitor Engine
+  async function triggerScreenSnip() {
+    if (!api || typeof api.captureScreen !== 'function') return;
+    try {
+      await api.captureScreen();
+    } catch (err) {
+      showError('Ekran kesici başlatılamadı: ' + err.message);
+    }
+  }
+
+  if (api && typeof api.onSnipReceived === 'function') {
+    api.onSnipReceived(async (result) => {
+      if (!result || !result.dataUrl) return;
+      try {
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = result.dataUrl;
+        });
+        const bitmap = await createImageBitmap(img);
+
+        const snipData = {
+          bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          path: `clipboard://snip_${Date.now()}`,
+          name: `Ekran Kesiti (${bitmap.width}×${bitmap.height})`,
+          format: 'png',
+          ext: '.png',
+        };
+
+        if (welcomeBox) welcomeBox.style.display = 'none';
+        if (liveTextOverlay && liveTextOverlay.isOpen) {
+          liveTextOverlay.close();
+        }
+        cache.set(snipData.path, snipData, [], 'high');
+        viewport.setImage(snipData, true, false);
+
+        if (windowTitle) windowTitle.textContent = `${snipData.name} - Vuno Vision`;
+        if (filePill) filePill.style.display = 'flex';
+        if (pillName) pillName.textContent = snipData.name;
+        if (pillDims) pillDims.textContent = `${bitmap.width} × ${bitmap.height}`;
+        if (pillPos) pillPos.textContent = 'Kesit';
+
+        showInfoToast('Ekran kesiti Vuno Vision\'a aktarıldı ve panoya kopyalandı!');
+      } catch (err) {
+        showError('Görsel aktarma hatası: ' + err.message);
+      }
+    });
+
+    api.onSnipCopied?.(() => {
+      showInfoToast('Seçilen alan panoya kopyalandı! (Ctrl+V ile dilediğiniz yere yapıştırabilirsiniz)');
+    });
+
+    api.onSnipUploaded?.((url) => {
+      showInfoToast(`☁️ Ekran alıntısı yüklendi!\nLink panoya kopyalandı: ${url}`);
+    });
+  }
+
+  async function triggerPasteFromClipboard() {
+    if (!api || typeof api.readClipboard !== 'function') return;
+    try {
+      const res = await api.readClipboard();
+      if (!res || !res.hasImage) {
+        showInfoToast('Panoda kopyalanmış bir görsel veya dosya bulunamadı.');
+        return;
+      }
+
+      // 1. If user copied a file from Windows Explorer or Desktop
+      if (res.isFilePath && res.filePath) {
+        const openRes = await api.openFile(res.filePath);
+        if (openRes && openRes.success) {
+          showInfoToast('Kopyalanan görsel açıldı: ' + (res.filePath.split(/[\\/]/).pop()));
+          return;
+        }
+      }
+
+      // 2. If user copied raw bitmap image from browser or snipping tool
+      if (res.dataUrl) {
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = res.dataUrl;
+        });
+        const bitmap = await createImageBitmap(img);
+
+        const pasteData = {
+          bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          path: `clipboard://paste_${Date.now()}`,
+          name: `Pano Görseli (${bitmap.width}×${bitmap.height})`,
+          format: 'png',
+          ext: '.png',
+        };
+
+        if (welcomeBox) welcomeBox.style.display = 'none';
+        cache.set(pasteData.path, pasteData, [], 'high');
+        viewport.setImage(pasteData, true, false);
+
+        if (windowTitle) windowTitle.textContent = `${pasteData.name} - Vuno Vision`;
+        if (filePill) filePill.style.display = 'flex';
+        if (pillName) pillName.textContent = pasteData.name;
+        if (pillDims) pillDims.textContent = `${bitmap.width} × ${bitmap.height}`;
+        if (pillPos) pillPos.textContent = 'Pano';
+
+        showInfoToast('Görsel panodan yapıştırıldı! (Kapatmak için ESC)');
+      }
+    } catch (err) {
+      showError('Pano okuma hatası: ' + err.message);
+    }
+  }
+
+  async function copyCurrentToClipboard() {
+    if (!viewport.image || !api || typeof api.writeClipboard !== 'function') return;
+    try {
+      const { width: EW, height: EH, cropX, cropY, cropW, cropH } = viewport.getEffectiveDimensions();
+      const { rotation, flipX, flipY, straighten } = viewport.editState;
+      const offscreen = document.createElement('canvas');
+      offscreen.width = EW;
+      offscreen.height = EH;
+      const oCtx = offscreen.getContext('2d');
+
+      oCtx.save();
+      oCtx.translate(EW / 2, EH / 2);
+      const totalAngleRad = ((rotation + straighten) * Math.PI) / 180;
+      if (totalAngleRad !== 0) oCtx.rotate(totalAngleRad);
+      if (flipX || flipY) oCtx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      const CX = cropX + cropW / 2;
+      const CY = cropY + cropH / 2;
+      oCtx.drawImage(viewport.image.bitmap, -CX, -CY);
+      oCtx.restore();
+
+      const dataUrl = offscreen.toDataURL('image/png');
+      const res = await api.writeClipboard(dataUrl);
+      if (res && res.success) {
+        showInfoToast('Görsel panoya kopyalandı! (Dilediğiniz yere yapıştırabilirsiniz)');
+      }
+    } catch (err) {
+      showError('Panoya kopyalama hatası: ' + err.message);
+    }
+  }
+
+  hudSnip?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerScreenSnip();
+  });
+  btnQuickSnip?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerScreenSnip();
+  });
+  welcomeSnipBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerScreenSnip();
+  });
+
+  btnQuickPaste?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerPasteFromClipboard();
+  });
+  welcomePasteBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerPasteFromClipboard();
+  });
+
+  const hudUpload = document.getElementById('hud-upload');
+  hudUpload?.addEventListener('click', async () => {
+    if (!viewport.image) {
+      showInfoToast('Yüklemek için önce bir görsel açın.');
+      return;
+    }
+    showInfoToast('☁️ Görsel yükleniyor...');
+    try {
+      const { width: EW, height: EH, cropX, cropY, cropW, cropH } = viewport.getEffectiveDimensions();
+      const { rotation, flipX, flipY, straighten } = viewport.editState;
+      const offscreen = document.createElement('canvas');
+      offscreen.width = EW;
+      offscreen.height = EH;
+      const oCtx = offscreen.getContext('2d');
+
+      oCtx.save();
+      oCtx.translate(EW / 2, EH / 2);
+      const totalAngleRad = ((rotation + straighten) * Math.PI) / 180;
+      if (totalAngleRad !== 0) oCtx.rotate(totalAngleRad);
+      if (flipX || flipY) oCtx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      const CX = cropX + cropW / 2;
+      const CY = cropY + cropH / 2;
+      oCtx.drawImage(viewport.image.bitmap, -CX, -CY);
+      oCtx.restore();
+
+      const dataUrl = offscreen.toDataURL('image/png');
+      const filename = (viewport.image.name || 'vuno_upload').replace(/\.[^/.]+$/, '') + '.png';
+      const res = await api.uploadImage(dataUrl, filename);
+      if (res && res.success) {
+        showInfoToast(`☁️ Görsel başarıyla yüklendi!\nLink panoya kopyalandı:\n${res.url}`);
+      } else {
+        showError('Yükleme hatası: ' + (res?.error || 'Bilinmeyen hata'));
+      }
+    } catch (err) {
+      showError('Görsel yüklenemedi: ' + err.message);
+    }
+  });
+
   // Expose core engines for testability
   window.__VUNO_LOADER__ = loader;
   window.__VUNO_VIEWPORT__ = viewport;
@@ -187,10 +793,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.__VUNO_COLOR_PICKER__ = colorPicker;
   window.__VUNO_EDIT_MANAGER__ = editManager;
   window.__VUNO_CROP_TOOL__ = cropTool;
+  window.__VUNO_MAGIC_ERASER__ = magicEraser;
+  window.__VUNO_MAGIC_ERASER_ENGINE__ = MagicEraserEngine;
   window.__VUNO_EXPORT_ENGINE__ = ExportEngine;
   window.__VUNO_EXPORT_DIALOG__ = exportDialog;
+  window.__VUNO_BATCH_DIALOG__ = batchDialog;
+  window.__VUNO_BATCH_ENGINE__ = BatchConverterEngine;
   window.__VUNO_EDIT_STATE_CLASS__ = EditState;
   window.__VUNO_EDIT_HISTORY_CLASS__ = EditHistory;
+  window.__VUNO_SMART_GALLERY__ = smartGallery;
+  window.__VUNO_SMART_GALLERY_ENGINE__ = SmartGalleryEngine;
+  window.__VUNO_SMART_GALLERY_CACHE__ = SmartGalleryCache;
+  window.__VUNO_BEST_SHOT_SCORER__ = BestShotScorer;
+  window.__VUNO_SIMILARITY_CONFIG__ = SIMILARITY_CONFIG;
+  window.__VUNO_IMAGE_HASH__ = ImageHash;
+  window.__VUNO_LIVE_TEXT__ = liveTextOverlay;
+
+
 
   // Active gallery & race protection state
   let galleryState = null;
@@ -235,6 +854,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     toastTimer = setTimeout(() => {
       toastError.classList.remove('visible');
     }, 4000);
+  }
+
+  function showInfoToast(msg) {
+    if (saveToast && saveToastText) {
+      saveToastText.textContent = msg;
+      if (saveToastReveal) saveToastReveal.style.display = 'none';
+      saveToast.classList.add('visible');
+      setTimeout(() => {
+        saveToast.classList.remove('visible');
+      }, 3500);
+    } else {
+      showError(msg);
+    }
   }
 
   toastClose?.addEventListener('click', () => {
@@ -317,6 +949,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       updateHeaderPill(imageData);
       updateTelemetry(imageData, isCacheHit, decodeTimeMs, reqId);
 
+      // Auto-refresh Live Text if currently active
+      if (liveTextOverlay.isOpen) {
+        liveTextOverlay.scan(targetPath);
+      }
+
+      // Check Apple Live Photo companion video
+      livePhoto.check(targetPath);
+
+      // Check Animated format player (GIF/WebP/APNG)
+      animatedPlayer.check(imageData.format || targetPath.split('.').pop());
+
+      // If slideshow is running, update active slide
+      if (slideshow.isOpen) {
+        slideshow.setImage(imageData, galleryState?.currentIndex, galleryState?.total);
+      }
+
       // Async background EXIF & metadata extraction (never blocks viewport rendering)
       metadataReader.readMetadata(targetPath, galleryState?.current, { width: imageData.width, height: imageData.height })
         .then(meta => {
@@ -354,7 +1002,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (dbgFmt) dbgFmt.textContent = ext;
     if (dbgRes) dbgRes.textContent = `${imageData.width} × ${imageData.height}`;
     if (dbgDecodeTime) {
-      dbgDecodeTime.textContent = isHit ? '0.0 ms (Önbellek)' : `${decodeMs} ms ${imageData.isHeic ? '(Worker)' : '(Native)'}`;
+      dbgDecodeTime.textContent = isHit ? '0.0 ms (Önbellek)' : `${decodeMs} ms ${imageData.isHeic ? '(Worker)' : (imageData.isRaw ? '(RAW)' : '(Native)')}`;
     }
     if (dbgCacheStatus) {
       dbgCacheStatus.textContent = isHit ? 'HIT (Hazır)' : 'MISS (Decode edildi)';
@@ -449,6 +1097,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   function handleUndo() {
     if (!galleryState || !galleryState.current) return;
     const filePath = galleryState.current.path;
+    const inpaintHist = inpaintHistoryMap.get(filePath);
+
+    if (inpaintHist && inpaintHist.past.length > 0) {
+      inpaintHist.future.unshift(viewport.image.bitmap);
+      const prevBitmap = inpaintHist.past.pop();
+      const revertedImg = {
+        ...viewport.image,
+        bitmap: prevBitmap,
+        width: prevBitmap.width,
+        height: prevBitmap.height,
+      };
+      cache.set(filePath, revertedImg, preloadManager.getProtectedPaths(), 'high');
+      viewport.setImage(revertedImg, false, false);
+      updateEditHudState();
+      showInfoToast('Silme işlemi geri alındı');
+      return;
+    }
+
     const undone = editManager.undo(filePath);
     if (undone) {
       viewport.setEditState(undone, true);
@@ -459,6 +1125,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   function handleRedo() {
     if (!galleryState || !galleryState.current) return;
     const filePath = galleryState.current.path;
+    const inpaintHist = inpaintHistoryMap.get(filePath);
+
+    if (inpaintHist && inpaintHist.future.length > 0) {
+      inpaintHist.past.push(viewport.image.bitmap);
+      const nextBitmap = inpaintHist.future.shift();
+      const redoneImg = {
+        ...viewport.image,
+        bitmap: nextBitmap,
+        width: nextBitmap.width,
+        height: nextBitmap.height,
+      };
+      cache.set(filePath, redoneImg, preloadManager.getProtectedPaths(), 'high');
+      viewport.setImage(redoneImg, false, false);
+      updateEditHudState();
+      showInfoToast('Silme işlemi yinelendi');
+      return;
+    }
+
     const redone = editManager.redo(filePath);
     if (redone) {
       viewport.setEditState(redone, true);
@@ -469,6 +1153,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   function handleReset() {
     if (!galleryState || !galleryState.current) return;
     const filePath = galleryState.current.path;
+    const inpaintHist = inpaintHistoryMap.get(filePath);
+
+    if (inpaintHist && inpaintHist.past.length > 0) {
+      const origBitmap = inpaintHist.past[0];
+      inpaintHist.future = [];
+      inpaintHist.past = [];
+      const restoredImg = {
+        ...viewport.image,
+        bitmap: origBitmap,
+        width: origBitmap.width,
+        height: origBitmap.height,
+      };
+      cache.set(filePath, restoredImg, preloadManager.getProtectedPaths(), 'high');
+      viewport.setImage(restoredImg, false, false);
+    }
+
     const resetState = editManager.reset(filePath);
     viewport.setEditState(resetState, true);
     updateEditHudState();
@@ -479,6 +1179,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       cropTool.cancel();
       updateEditHudState();
     } else {
+      if (magicEraser.isOpen) {
+        magicEraser.close();
+      }
       cropTool.open((committedState) => {
         if (!galleryState || !galleryState.current) return;
         const filePath = galleryState.current.path;
@@ -498,19 +1201,25 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (hudRedo) hudRedo.disabled = true;
       if (hudReset) hudReset.disabled = true;
       if (hudCrop) hudCrop.classList.remove('active');
+      if (hudMagicEraser) hudMagicEraser.classList.remove('active');
       return;
     }
     const filePath = galleryState.current.path;
     const history = editManager.getHistory(filePath);
-    if (hudUndo) hudUndo.disabled = !history.canUndo();
-    if (hudRedo) hudRedo.disabled = !history.canRedo();
-    if (hudReset) hudReset.disabled = !editManager.hasEdits(filePath);
+    const inpaintHist = inpaintHistoryMap.get(filePath) || { past: [], future: [] };
+
+    if (hudUndo) hudUndo.disabled = !history.canUndo() && inpaintHist.past.length === 0;
+    if (hudRedo) hudRedo.disabled = !history.canRedo() && inpaintHist.future.length === 0;
+    if (hudReset) hudReset.disabled = !editManager.hasEdits(filePath) && inpaintHist.past.length === 0;
     if (hudCrop) {
       if (cropTool.isOpen) {
         hudCrop.classList.add('active');
       } else {
         hudCrop.classList.remove('active');
       }
+    }
+    if (hudMagicEraser) {
+      hudMagicEraser.classList.toggle('active', magicEraser.isOpen);
     }
   }
 
@@ -544,7 +1253,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {
-    if (['ArrowRight', 'ArrowLeft', 'Space'].includes(e.code)) {
+    const isInputFocused = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
+
+    if (!isInputFocused && ['ArrowRight', 'ArrowLeft', 'Space'].includes(e.code)) {
       e.preventDefault();
     }
 
@@ -584,12 +1295,43 @@ document.addEventListener('DOMContentLoaded', async () => {
       } else {
         applyEdit(s => s.toggleFlipX());
       }
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+      // Ctrl+P = Pin to Desktop
+      e.preventDefault();
+      pinCurrentToDesktop();
+    } else if (e.key.toLowerCase() === 'k') {
+      // K = Toggle Subject Cutout
+      e.preventDefault();
+      btnQuickCutout?.click();
+    } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+      // Ctrl+Shift+C = Toggle Image Compressor
+      e.preventDefault();
+      btnQuickCompress?.click();
     } else if (e.key.toLowerCase() === 'c') {
       e.preventDefault();
       toggleCropTool();
-    } else if (e.key === 'Enter' && cropTool.isOpen) {
+    } else if (e.key.toLowerCase() === 'e') {
+      // E = Toggle AI Magic Eraser
       e.preventDefault();
-      cropTool.apply();
+      toggleMagicEraser();
+    } else if (e.key === 'Enter') {
+      if (cropTool.isOpen) {
+        e.preventDefault();
+        cropTool.apply();
+      } else if (magicEraser.isOpen) {
+        e.preventDefault();
+        magicEraser.applyInpaint();
+      }
+    } else if (magicEraser.isOpen && (e.key === '[' || e.key === ']')) {
+      e.preventDefault();
+      if (e.key === '[') {
+        magicEraser.brushSize = Math.max(8, magicEraser.brushSize - 5);
+      } else {
+        magicEraser.brushSize = Math.min(140, magicEraser.brushSize + 5);
+      }
+      if (magicEraser.sizeSlider) magicEraser.sizeSlider.value = magicEraser.brushSize;
+      if (magicEraser.sizeVal) magicEraser.sizeVal.textContent = `${magicEraser.brushSize}px`;
+      magicEraser.updateReticle();
     } else if (e.key.toLowerCase() === 't') {
       // T = Toggle Filmstrip
       filmstrip.toggle();
@@ -601,12 +1343,73 @@ document.addEventListener('DOMContentLoaded', async () => {
       // I = Toggle Metadata / EXIF Panel
       metadataPanel.toggle();
       updateInfoHudState();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-      // Ctrl+S / Ctrl+Shift+S = Save As / Export
+    } else if (e.key.toLowerCase() === 'b') {
+      // B = Toggle Batch Converter
       e.preventDefault();
-      triggerExport();
+      toggleBatchConverter();
+    } else if (e.key.toLowerCase() === 'g') {
+      // G = Toggle Smart Gallery
+      e.preventDefault();
+      toggleSmartGallery();
+    } else if (e.key.toLowerCase() === 'o') {
+      // O = Toggle Live Text / OCR
+      e.preventDefault();
+      toggleOcr();
+    } else if (e.key === 'PrintScreen' || e.key === 'Insert' || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's')) {
+      // Snipping Tool / Screen Capture (Insert, PrtScn or Ctrl+Shift+S)
+      e.preventDefault();
+      triggerScreenSnip();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && !isInputFocused) {
+      // Paste image from clipboard (Ctrl+V)
+      e.preventDefault();
+      triggerPasteFromClipboard();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !isInputFocused) {
+      // Copy current image/crop to clipboard (Ctrl+C)
+      e.preventDefault();
+      copyCurrentToClipboard();
+    } else if (e.key === 'F5' || (!e.ctrlKey && !e.metaKey && e.shiftKey && e.key.toLowerCase() === 's')) {
+      // F5 / Shift+S = Toggle Cinematic Slideshow
+      e.preventDefault();
+      toggleSlideshow();
     } else if (e.key === 'Escape') {
-      // ESC = Cancel Export / Cancel Crop / Dismiss Color Picker / Close Metadata
+      // ESC = Dismiss Live Text / Magic Eraser / Batch Dialog / Cancel Export / Dismiss Comparison View / Dismiss Smart Gallery / Cancel Crop / Dismiss Color Picker / Close Metadata / Close Slideshow / Close Win Integration
+      if (slideshow.isOpen) {
+        slideshow.close();
+        if (hudSlideshow) hudSlideshow.classList.remove('active');
+        return;
+      }
+      if (winIntegration.isOpen) {
+        winIntegration.close();
+        return;
+      }
+      if (animatedPlayer.isOpen) {
+        animatedPlayer.close();
+        return;
+      }
+      if (liveTextOverlay.isOpen) {
+        liveTextOverlay.close();
+        updateOcrHudState();
+        return;
+      }
+      if (magicEraser.isOpen) {
+        magicEraser.close();
+        updateEraserHudState();
+        return;
+      }
+      if (batchDialog.isOpen) {
+        batchDialog.close();
+        updateBatchHudState();
+        return;
+      }
+      if (smartGallery.comparisonView.isOpen) {
+        smartGallery.comparisonView.close();
+        return;
+      }
+      if (smartGallery.isOpen) {
+        smartGallery.close();
+        updateSmartGalleryHudState();
+        return;
+      }
       if (exportDialog.isOpen) {
         exportDialog.close();
         return;
@@ -619,11 +1422,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (colorPicker.isActive) {
         colorPicker.disable();
         updatePickerHudState();
+        return;
       }
       if (metadataPanel.isVisible) {
         metadataPanel.hide();
         updateInfoHudState();
+        return;
       }
+      // If a clipboard image is open, close/clear it and return to welcome screen!
+      if (viewport.image && viewport.image.path && viewport.image.path.startsWith('clipboard://')) {
+        viewport.setImage(null);
+        galleryState = null;
+        if (welcomeBox) welcomeBox.style.display = 'flex';
+        if (filePill) filePill.style.display = 'none';
+        if (windowTitle) windowTitle.textContent = 'Vuno Vision';
+        showInfoToast('Pano görseli kapatıldı.');
+        return;
+      }
+
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
       // Toggle Debug HUD
       e.preventDefault();
@@ -671,14 +1487,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Welcome box click to pick a file
-  welcomeBox?.addEventListener('click', async () => {
+  // Welcome box & browse button click to pick a file
+  const welcomeBrowseBtn = document.getElementById('welcome-browse-btn');
+  const triggerOpenDialog = async () => {
     if (api && typeof api.showOpenDialog === 'function') {
       const res = await api.showOpenDialog();
       if (res && !res.success && res.error) {
         showError(res.error);
       }
     }
+  };
+
+  welcomeBox?.addEventListener('click', (e) => {
+    if (e.target.closest('.welcome-actions') || e.target.closest('button')) return;
+    triggerOpenDialog();
+  });
+  welcomeBrowseBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerOpenDialog();
   });
 
   // Auto-hide HUD and Filmstrip on idle mouse movement
