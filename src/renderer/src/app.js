@@ -1083,6 +1083,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // Stop HUD pointerdown and dblclick events from reaching viewport canvas
+  hud?.addEventListener('pointerdown', (e) => e.stopPropagation());
+  hud?.addEventListener('dblclick', (e) => e.stopPropagation());
+
   // Wire navigation buttons
   hudPrev?.addEventListener('click', (e) => {
     e.stopPropagation();

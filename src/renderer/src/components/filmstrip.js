@@ -32,15 +32,23 @@ export class Filmstrip {
   }
 
   initEvents() {
-    // Arrow button horizontal scrolling
+    // Prevent any pointerdown or dblclick in the filmstrip from bubbling to viewport canvas
+    this.container?.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.container?.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+    });
+
+    // Arrow button image navigation (previous / next image with auto-centering)
     this.btnScrollLeft?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.scrollBy(-260);
+      this.navigateRelative(-1);
     });
 
     this.btnScrollRight?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.scrollBy(260);
+      this.navigateRelative(1);
     });
 
     // Mouse wheel over filmstrip scrolls horizontally
@@ -64,6 +72,14 @@ export class Filmstrip {
       rootMargin: '100px', // Pre-fetch 100px before scrolling into view
       threshold: 0.01,
     });
+  }
+
+  navigateRelative(delta) {
+    if (!this.files || this.files.length === 0) return;
+    const total = this.files.length;
+    const newIdx = (this.currentIndex + delta + total) % total;
+    this.setActiveIndex(newIdx);
+    this.onSelect?.(newIdx);
   }
 
   scrollBy(delta) {
