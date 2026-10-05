@@ -158,20 +158,51 @@ document.addEventListener('DOMContentLoaded', async () => {
     navigate(selectedIndex);
   });
 
-  // Toggle/hide filmstrip on empty canvas click so user can view full photo unobstructed
+  // Toggle/hide bottom bars (HUD and Filmstrip) on empty canvas click so user can view full photo unobstructed
+  let isHudManuallyHidden = false;
+
+  function showBottomBars() {
+    isHudManuallyHidden = false;
+    if (hud) {
+      hud.style.display = 'flex';
+      hud.style.opacity = '1';
+      hud.style.transform = 'translateX(-50%) translateY(0)';
+    }
+    if (filmstripContainer && galleryState && galleryState.files && galleryState.files.length > 1) {
+      filmstrip.show();
+      filmstripContainer.style.opacity = '1';
+      filmstripContainer.style.transform = 'translateX(-50%) translateY(0)';
+    }
+  }
+
+  function hideBottomBars() {
+    isHudManuallyHidden = true;
+    if (hud) {
+      hud.style.display = 'none';
+    }
+    if (filmstripContainer) {
+      filmstrip.hide();
+    }
+  }
+
+  function toggleBottomBars() {
+    const isCurrentlyVisible = (hud && hud.style.display !== 'none' && !isHudManuallyHidden) || (filmstripContainer && filmstrip.isVisible);
+    if (isCurrentlyVisible) {
+      hideBottomBars();
+    } else {
+      showBottomBars();
+    }
+  }
+
   let canvasClickTimer = null;
   viewport.onCanvasClick(() => {
     clearTimeout(canvasClickTimer);
     canvasClickTimer = setTimeout(() => {
       // Do not toggle if specialized modal tools are open
       if (cropTool?.isOpen || magicEraser?.isOpen || compressorDialog?.isOpen || cutoutTool?.isOpen) return;
-      if (!galleryState || !galleryState.files || galleryState.files.length <= 1) return;
+      if (!viewport.image) return;
 
-      if (filmstripContainer && filmstrip.isVisible) {
-        filmstrip.hide();
-      } else if (filmstripContainer) {
-        filmstrip.show();
-      }
+      toggleBottomBars();
     }, 200);
   });
 
@@ -1062,6 +1093,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   function handleGalleryUpdate(state) {
     if (!state || !state.current) return;
 
+    // Restore bottom bars (HUD & Filmstrip) on photo navigation
+    showBottomBars();
+
     // Only rebuild filmstrip track if the file list or folder actually changed
     const isNewGallery = !galleryState || 
       galleryState.folderPath !== state.folderPath || 
@@ -1568,6 +1602,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Auto-hide HUD and Filmstrip on idle mouse movement
   let mouseIdleTimer = null;
   window.addEventListener('mousemove', () => {
+    if (isHudManuallyHidden) return;
     if (hud) {
       hud.style.opacity = '1';
       hud.style.transform = 'translateX(-50%) translateY(0)';
@@ -1578,7 +1613,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     clearTimeout(mouseIdleTimer);
     mouseIdleTimer = setTimeout(() => {
-      if (galleryState) {
+      if (galleryState && !isHudManuallyHidden) {
         if (hud) {
           hud.style.opacity = '0.15';
           hud.style.transform = 'translateX(-50%) translateY(8px)';
