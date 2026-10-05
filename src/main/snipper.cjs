@@ -175,6 +175,7 @@ async function launchSnipper(mainWindow) {
     ipcMain.removeHandler('snip:upload');
     ipcMain.removeHandler('snip:saveVideo');
     ipcMain.removeHandler('snip:saveImageAs');
+    ipcMain.removeHandler('snip:quickSave');
     ipcMain.removeHandler('snip:getDefaultFolder');
     ipcMain.removeAllListeners('snip:completeSave');
     ipcMain.removeAllListeners('snip:done');
@@ -341,6 +342,34 @@ async function launchSnipper(mainWindow) {
       if (snipWindow && !snipWindow.isDestroyed()) {
         snipWindow.setAlwaysOnTop(true, 'screen-saver');
       }
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('snip:quickSave', async (_event, params) => {
+    try {
+      const { app } = require('electron');
+      let targetFolder = params?.folder;
+      if (!targetFolder || !fs.existsSync(targetFolder)) {
+        targetFolder = path.join(app.getPath('pictures') || app.getPath('desktop'), 'Vuno Screenshots');
+      }
+      if (!fs.existsSync(targetFolder)) {
+        fs.mkdirSync(targetFolder, { recursive: true });
+      }
+
+      const defaultName = params?.defaultName || `Vuno_Snip_${Date.now()}.png`;
+      const filePath = path.join(targetFolder, defaultName);
+
+      const dataUrl = params?.dataUrl || '';
+      const b64Idx = dataUrl.indexOf(';base64,');
+      const base64Data = b64Idx !== -1 
+        ? dataUrl.slice(b64Idx + 8) 
+        : dataUrl.replace(/^data:[^,]*,/, '');
+      const buffer = Buffer.from(base64Data, 'base64');
+      await fs.promises.writeFile(filePath, buffer);
+      return { success: true, filePath };
+    } catch (err) {
+      console.error('quickSave error:', err);
       return { success: false, error: err.message };
     }
   });

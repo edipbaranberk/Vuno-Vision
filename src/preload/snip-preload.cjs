@@ -43,6 +43,9 @@ contextBridge.exposeInMainWorld('electronSnip', {
   saveImageAs: (params) => {
     return ipcRenderer.invoke('snip:saveImageAs', params);
   },
+  quickSave: (params) => {
+    return ipcRenderer.invoke('snip:quickSave', params);
+  },
   completeSave: (filePath) => {
     ipcRenderer.send('snip:completeSave', filePath);
   },

@@ -279,7 +279,7 @@
     }
 
     .snip-btn-save {
-      background: linear-gradient(135deg, #059669, #10b981);
+      background: linear-gradient(135deg, #10b981, #059669);
       color: #ffffff;
       box-shadow: 0 2px 10px rgba(16, 185, 129, 0.4);
     }
@@ -288,6 +288,22 @@
       transform: translateY(-1px);
     }
     .snip-btn-save:disabled {
+      opacity: 0.75;
+      cursor: wait !important;
+      transform: none !important;
+    }
+
+    .snip-btn-saveas {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #34d399;
+    }
+    .snip-btn-saveas:hover {
+      background: rgba(16, 185, 129, 0.3);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+    .snip-btn-saveas:disabled {
       opacity: 0.75;
       cursor: wait !important;
       transform: none !important;
@@ -720,8 +736,11 @@
     <button type="button" class="snip-btn snip-btn-copy" id="btn-copy" title="Panoya Kopyala (Ctrl+C)">
       <span>📋 Kopyala</span>
     </button>
-    <button type="button" class="snip-btn snip-btn-save" id="btn-save-as" title="Farklı Kaydet (Ctrl+S / İstediğiniz konuma kaydedin)">
-      <span>💾 Farklı Kaydet</span>
+    <button type="button" class="snip-btn snip-btn-save" id="btn-quick-save" title="Kaydet (Ayarlardaki klasöre sormadan doğrudan kaydeder)">
+      <span>💾 Kaydet</span>
+    </button>
+    <button type="button" class="snip-btn snip-btn-saveas" id="btn-save-as" title="Farklı Kaydet (Ctrl+S / İstediğiniz konuma kaydedin)">
+      <span>📂 Farklı Kaydet</span>
     </button>
     <button type="button" class="snip-btn snip-btn-record" id="btn-record" title="Bölgesel Sesli Ekran Kaydı Başlat">
       <span>🎥 Ekranı Kaydet</span>
@@ -825,6 +844,7 @@
     const actionsBar = document.getElementById('actions-bar');
     const btnConfirm = document.getElementById('btn-confirm');
     const btnCopy = document.getElementById('btn-copy');
+    const btnQuickSave = document.getElementById('btn-quick-save');
     const btnSaveAs = document.getElementById('btn-save-as');
     const btnUpload = document.getElementById('btn-upload');
     const btnCancel = document.getElementById('btn-cancel');
@@ -1937,10 +1957,66 @@
       }
     }
 
+    async function quickSaveSnip() {
+      const result = cropAndExport();
+      if (!result || !result.dataUrl) return;
+
+      let configuredFolder = null;
+      try {
+        configuredFolder = localStorage.getItem('vuno_snip_save_folder');
+      } catch (_) {}
+
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const timestamp = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const defaultName = `Vuno_Snip_${timestamp}.png`;
+
+      if (btnQuickSave) {
+        btnQuickSave.disabled = true;
+        btnQuickSave.innerHTML = '<span class="snip-spinner"></span><span>Kaydediliyor...</span>';
+      }
+
+      try {
+        const res = await window.electronSnip?.quickSave?.({
+          dataUrl: result.dataUrl,
+          defaultName,
+          folder: configuredFolder,
+          width: result.width,
+          height: result.height
+        });
+
+        if (res && res.success && res.filePath) {
+          playSuccessChime();
+          try { window.electronSnip?.copy(result); } catch (_) {}
+          if (btnQuickSave) {
+            btnQuickSave.innerHTML = '<span>✓ Kaydedildi!</span>';
+            btnQuickSave.style.background = 'linear-gradient(135deg, #059669, #047857)';
+          }
+          setTimeout(() => {
+            window.electronSnip?.completeSave?.(res.filePath);
+          }, 350);
+        } else {
+          if (btnQuickSave) {
+            btnQuickSave.disabled = false;
+            btnQuickSave.innerHTML = '<span>💾 Kaydet</span>';
+            btnQuickSave.style.background = '';
+          }
+        }
+      } catch (err) {
+        console.error('Quick Save error:', err);
+        if (btnQuickSave) {
+          btnQuickSave.disabled = false;
+          btnQuickSave.innerHTML = '<span>💾 Kaydet</span>';
+          btnQuickSave.style.background = '';
+        }
+      }
+    }
+
     toastBtnClose?.addEventListener('click', closeSuccessToastAndExit);
 
     btnConfirm?.addEventListener('click', confirmSnip);
     btnCopy?.addEventListener('click', copyOnly);
+    btnQuickSave?.addEventListener('click', quickSaveSnip);
     btnSaveAs?.addEventListener('click', saveSnipAs);
     btnUpload?.addEventListener('click', uploadSnip);
     btnCancel?.addEventListener('click', cancelSnip);
@@ -1975,9 +2051,12 @@
         }
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
         copyOnly();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
         saveSnipAs();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        quickSaveSnip();
       }
     });
 
