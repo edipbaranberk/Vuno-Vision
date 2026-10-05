@@ -103,6 +103,7 @@ export class CanvasViewport {
     // Mouse Wheel - Cursor Centered Zoom (Wheel & Ctrl+Wheel)
     this.container.addEventListener('wheel', (e) => {
       if (!this.image) return;
+      if (e.target !== this.canvas) return; // Ignore wheel when over UI overlays
       e.preventDefault();
 
       const rect = this.canvas.getBoundingClientRect();
@@ -117,6 +118,8 @@ export class CanvasViewport {
     // Pointer Down (Mouse Drag & Space + Drag & Color Picker)
     this.container.addEventListener('pointerdown', (e) => {
       if (!this.image || e.button !== 0) return; // Primary left button only
+      // Do not pan or capture pointer if clicking HUD, filmstrip or other UI elements!
+      if (e.target !== this.canvas) return;
 
       if (this.isColorPickerActive) {
         this.handleColorPick(e);
@@ -173,6 +176,8 @@ export class CanvasViewport {
     // Double Click: Toggle Fit to Window ↔ 100% Actual Size
     this.container.addEventListener('dblclick', (e) => {
       if (this.isColorPickerActive || !this.image) return;
+      // Do not trigger canvas zoom when double-clicking buttons or filmstrip items!
+      if (e.target !== this.canvas) return;
       const rect = this.canvas.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
@@ -277,7 +282,7 @@ export class CanvasViewport {
    * @param {boolean} shouldFit 
    * @param {boolean} withTransition 
    */
-  setImage(newImage, shouldFit = true, withTransition = true) {
+  setImage(newImage, shouldFit = true, withTransition = false) {
     // If another transition was active, finish it immediately (rapid navigation support)
     if (this.isTransitioning) {
       this.isTransitioning = false;
@@ -297,7 +302,8 @@ export class CanvasViewport {
 
     if (this.image) {
       if (shouldFit) {
-        this.fitToWindow();
+        // Immediate fit snap on new image: no zoom lerp from previous image!
+        this.fitToWindow(true);
       } else {
         this.requestRender();
       }
@@ -310,8 +316,9 @@ export class CanvasViewport {
 
   /**
    * Fit to Window (unclipped, aspect ratio preserved, centered)
+   * @param {boolean} immediate If true, snaps immediately without lerp animation
    */
-  fitToWindow() {
+  fitToWindow(immediate = false) {
     if (!this.image || this.cssWidth === 0 || this.cssHeight === 0) return;
 
     const { width: imgW, height: imgH } = this.getEffectiveDimensions();
@@ -328,7 +335,19 @@ export class CanvasViewport {
     const newOffsetX = (this.cssWidth - imgW * newScale) / 2;
     const newOffsetY = (this.cssHeight - imgH * newScale) / 2;
 
-    this.animateTo(newScale, newOffsetX, newOffsetY);
+    if (immediate) {
+      this.scale = newScale;
+      this.offsetX = newOffsetX;
+      this.offsetY = newOffsetY;
+      this.targetScale = newScale;
+      this.targetOffsetX = newOffsetX;
+      this.targetOffsetY = newOffsetY;
+      this.isAnimating = false;
+      this.requestRender();
+      this.notifyStateChange();
+    } else {
+      this.animateTo(newScale, newOffsetX, newOffsetY);
+    }
   }
 
   /**

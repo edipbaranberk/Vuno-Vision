@@ -112,7 +112,12 @@ export class Filmstrip {
       placeholder.className = 'thumb-skeleton';
       itemEl.appendChild(placeholder);
 
-      itemEl.addEventListener('click', () => {
+      itemEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+
+      itemEl.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (this.currentIndex !== idx) {
           this.setActiveIndex(idx);
           this.onSelect?.(idx);

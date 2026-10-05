@@ -917,6 +917,10 @@ document.addEventListener('DOMContentLoaded', async () => {
    * @param {string} targetPath 
    */
   async function displayImage(targetPath) {
+    if (viewport.image && viewport.image.path === targetPath) {
+      return; // Already displaying this image!
+    }
+
     const reqId = ++activeLoadId;
     const t0 = performance.now();
     let isCacheHit = false;
@@ -948,7 +952,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const protectedPaths = preloadManager.getProtectedPaths();
       cache.set(targetPath, imageData, protectedPaths, 'high');
 
-      viewport.setImage(imageData, true, true);
+      // Snap fit without lerp/zoom animation from previous image
+      viewport.setImage(imageData, true, false);
 
       // Restore per-file non-destructive edit state
       const fileEditState = editManager.getState(targetPath);
@@ -1034,6 +1039,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Handle file opened / gallery state updates
   function handleGalleryUpdate(state) {
     if (!state || !state.current) return;
+
+    // Only rebuild filmstrip track if the file list or folder actually changed
+    const isNewGallery = !galleryState || 
+      galleryState.folderPath !== state.folderPath || 
+      (galleryState.files?.length !== state.files?.length);
+
     galleryState = state;
 
     // Load active image in main viewport
@@ -1042,34 +1053,45 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Update predictive preloader
     preloadManager.update(state.files, state.currentIndex);
 
-    // Update Filmstrip carousel
+    // Update Filmstrip carousel without unnecessary DOM wipes
     if (state.files && state.files.length > 1) {
       filmstrip.show();
-      filmstrip.setFiles(state.files, state.currentIndex);
+      if (isNewGallery) {
+        filmstrip.setFiles(state.files, state.currentIndex);
+      } else {
+        filmstrip.setActiveIndex(state.currentIndex);
+      }
     } else {
       filmstrip.hide();
     }
   }
 
-  // Navigation controller
+  // Navigation controller with race guard
+  let isNavigating = false;
   async function navigate(direction) {
-    if (!api) return;
+    if (!api || isNavigating) return;
+    isNavigating = true;
     try {
       const updated = await api.navigate(direction);
       if (updated) {
-        galleryState = updated;
-        displayImage(updated.current.path);
-        preloadManager.update(updated.files, updated.currentIndex);
-        filmstrip.setActiveIndex(updated.currentIndex);
+        handleGalleryUpdate(updated);
       }
     } catch (err) {
       showError(err.message);
+    } finally {
+      isNavigating = false;
     }
   }
 
   // Wire navigation buttons
-  hudPrev?.addEventListener('click', () => navigate('prev'));
-  hudNext?.addEventListener('click', () => navigate('next'));
+  hudPrev?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigate('prev');
+  });
+  hudNext?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigate('next');
+  });
 
   // Wire zoom buttons
   hudZoomIn?.addEventListener('click', () => viewport.stepZoom(1.2));
