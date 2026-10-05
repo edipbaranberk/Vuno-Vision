@@ -873,6 +873,7 @@
     let endX = 0, endY = 0;
     let hasSelection = false;
     let currentUploadedUrl = null;
+    let currentSavedFilePath = null;
     let toastCountdownInterval = null;
     let remainingSeconds = 7;
     let isHoveringToast = false;
@@ -1641,12 +1642,9 @@
         const base64Url = reader.result;
         if (window.electronSnip?.saveVideo) {
           const res = await window.electronSnip.saveVideo({ dataUrl: base64Url, defaultName });
-          if (res && res.success) {
+          if (res && res.success && res.filePath) {
             btnVideoSave.innerHTML = '<span>✓ Kaydedildi!</span>';
-            setTimeout(() => {
-              videoPreviewModal.style.display = 'none';
-              cancelSnip();
-            }, 1200);
+            showSavedSuccessToast(res.filePath, true);
             return;
           }
         }
@@ -1793,12 +1791,17 @@
         clearInterval(toastCountdownInterval);
         toastCountdownInterval = null;
       }
-      window.electronSnip?.finishUpload(currentUploadedUrl);
+      if (currentSavedFilePath) {
+        window.electronSnip?.completeSave?.(currentSavedFilePath);
+      } else {
+        window.electronSnip?.finishUpload?.(currentUploadedUrl);
+      }
     }
 
     function showUploadSuccessToast(url, isVideo = false) {
       playSuccessChime();
       currentUploadedUrl = url;
+      currentSavedFilePath = null;
 
       // Copy to native Windows clipboard and browser API
       window.electronSnip?.copyText?.(url);
@@ -1819,12 +1822,84 @@
         toastTitle.textContent = isVideo ? 'Video Başarıyla Yüklendi! ☁️' : 'Görsel Başarıyla Yüklendi! ☁️';
       }
 
+      const toastSub = document.querySelector('.toast-sub');
+      if (toastSub) {
+        toastSub.textContent = 'Doğrudan bağlantı panoya kopyalandı (Ctrl+V ile dilediğiniz yere yapıştırabilirsiniz)';
+      }
+
+      if (toastBtnOpen) {
+        toastBtnOpen.innerHTML = '<span>🔗 Tarayıcıda Aç</span>';
+      }
+      if (toastBtnCopy) {
+        toastBtnCopy.innerHTML = '<span>📋 Tekrar Kopyala</span>';
+      }
+
       if (successToast && toastUrlDisplay) {
         toastUrlDisplay.textContent = url;
+        toastUrlDisplay.title = url;
         successToast.classList.add('show');
       }
 
       remainingSeconds = 7;
+      if (toastTimerDisplay) toastTimerDisplay.textContent = `${remainingSeconds}s`;
+
+      if (toastCountdownInterval) clearInterval(toastCountdownInterval);
+      toastCountdownInterval = setInterval(() => {
+        if (!isHoveringToast) {
+          remainingSeconds--;
+          if (toastTimerDisplay) {
+            toastTimerDisplay.textContent = `${remainingSeconds}s`;
+          }
+          if (remainingSeconds <= 0) {
+            closeSuccessToastAndExit();
+          }
+        }
+      }, 1000);
+    }
+
+    function showSavedSuccessToast(filePath, isVideo = false) {
+      playSuccessChime();
+      currentSavedFilePath = filePath;
+      currentUploadedUrl = null;
+
+      // Copy saved file path to native Windows clipboard and browser API
+      window.electronSnip?.copyText?.(filePath);
+      try { navigator.clipboard?.writeText(filePath); } catch (_) {}
+
+      if (actionsBar) actionsBar.style.display = 'none';
+      if (dimsBadge) dimsBadge.style.display = 'none';
+      if (hintBanner) hintBanner.style.display = 'none';
+      if (loupeContainer) loupeContainer.style.display = 'none';
+      if (videoPreviewModal) videoPreviewModal.style.display = 'none';
+      if (videoPreviewPlayer) videoPreviewPlayer.pause();
+
+      document.body.classList.remove('aiming');
+      document.body.classList.add('selection-active');
+
+      const toastTitle = document.querySelector('.toast-title');
+      if (toastTitle) {
+        toastTitle.textContent = isVideo ? 'Video Başarıyla Kaydedildi! 💾' : 'Görsel Başarıyla Kaydedildi! 💾';
+      }
+
+      const toastSub = document.querySelector('.toast-sub');
+      if (toastSub) {
+        toastSub.textContent = 'Hedef klasöre kaydedildi ve dosya yolu panoya kopyalandı.';
+      }
+
+      if (toastBtnOpen) {
+        toastBtnOpen.innerHTML = '<span>📂 Klasörde Göster</span>';
+      }
+      if (toastBtnCopy) {
+        toastBtnCopy.innerHTML = '<span>📋 Yolu Kopyala</span>';
+      }
+
+      if (successToast && toastUrlDisplay) {
+        toastUrlDisplay.textContent = filePath;
+        toastUrlDisplay.title = filePath;
+        successToast.classList.add('show');
+      }
+
+      remainingSeconds = 6;
       if (toastTimerDisplay) toastTimerDisplay.textContent = `${remainingSeconds}s`;
 
       if (toastCountdownInterval) clearInterval(toastCountdownInterval);
@@ -1887,18 +1962,23 @@
     });
 
     toastBtnCopy?.addEventListener('click', () => {
-      if (currentUploadedUrl) {
-        window.electronSnip?.copyText?.(currentUploadedUrl);
-        try { navigator.clipboard?.writeText(currentUploadedUrl); } catch (_) {}
+      const targetText = currentSavedFilePath || currentUploadedUrl;
+      if (targetText) {
+        window.electronSnip?.copyText?.(targetText);
+        try { navigator.clipboard?.writeText(targetText); } catch (_) {}
         toastBtnCopy.innerHTML = '<span>✓ Kopyalandı!</span>';
         setTimeout(() => {
-          toastBtnCopy.innerHTML = '<span>📋 Tekrar Kopyala</span>';
+          toastBtnCopy.innerHTML = currentSavedFilePath
+            ? '<span>📋 Yolu Kopyala</span>'
+            : '<span>📋 Tekrar Kopyala</span>';
         }, 1500);
       }
     });
 
     toastBtnOpen?.addEventListener('click', () => {
-      if (currentUploadedUrl) {
+      if (currentSavedFilePath) {
+        window.electronSnip?.showItemInFolder?.(currentSavedFilePath);
+      } else if (currentUploadedUrl) {
         window.electronSnip?.openExternal(currentUploadedUrl);
       }
     });
@@ -1932,18 +2012,16 @@
         });
 
         if (res && res.success && res.filePath) {
-          playSuccessChime();
+          try { window.electronSnip?.copy(result); } catch (_) {}
           if (btnSaveAs) {
             btnSaveAs.innerHTML = '<span>✓ Kaydedildi!</span>';
             btnSaveAs.style.background = 'linear-gradient(135deg, #059669, #047857)';
           }
-          setTimeout(() => {
-            window.electronSnip?.completeSave?.(res.filePath);
-          }, 350);
+          showSavedSuccessToast(res.filePath, false);
         } else {
           if (btnSaveAs) {
             btnSaveAs.disabled = false;
-            btnSaveAs.innerHTML = '<span>💾 Farklı Kaydet</span>';
+            btnSaveAs.innerHTML = '<span>📂 Farklı Kaydet</span>';
             btnSaveAs.style.background = '';
           }
         }
@@ -1951,7 +2029,7 @@
         console.error('Save As error:', err);
         if (btnSaveAs) {
           btnSaveAs.disabled = false;
-          btnSaveAs.innerHTML = '<span>💾 Farklı Kaydet</span>';
+          btnSaveAs.innerHTML = '<span>📂 Farklı Kaydet</span>';
           btnSaveAs.style.background = '';
         }
       }
@@ -1986,15 +2064,12 @@
         });
 
         if (res && res.success && res.filePath) {
-          playSuccessChime();
           try { window.electronSnip?.copy(result); } catch (_) {}
           if (btnQuickSave) {
             btnQuickSave.innerHTML = '<span>✓ Kaydedildi!</span>';
             btnQuickSave.style.background = 'linear-gradient(135deg, #059669, #047857)';
           }
-          setTimeout(() => {
-            window.electronSnip?.completeSave?.(res.filePath);
-          }, 350);
+          showSavedSuccessToast(res.filePath, false);
         } else {
           if (btnQuickSave) {
             btnQuickSave.disabled = false;

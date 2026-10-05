@@ -49,6 +49,9 @@ contextBridge.exposeInMainWorld('electronSnip', {
   completeSave: (filePath) => {
     ipcRenderer.send('snip:completeSave', filePath);
   },
+  showItemInFolder: (filePath) => {
+    return ipcRenderer.invoke('snip:showItemInFolder', filePath);
+  },
   getDefaultFolder: () => {
     return ipcRenderer.invoke('snip:getDefaultFolder');
   },

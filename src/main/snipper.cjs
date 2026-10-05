@@ -176,6 +176,7 @@ async function launchSnipper(mainWindow) {
     ipcMain.removeHandler('snip:saveVideo');
     ipcMain.removeHandler('snip:saveImageAs');
     ipcMain.removeHandler('snip:quickSave');
+    ipcMain.removeHandler('snip:showItemInFolder');
     ipcMain.removeHandler('snip:getDefaultFolder');
     ipcMain.removeAllListeners('snip:completeSave');
     ipcMain.removeAllListeners('snip:done');
@@ -372,6 +373,16 @@ async function launchSnipper(mainWindow) {
       console.error('quickSave error:', err);
       return { success: false, error: err.message };
     }
+  });
+
+  ipcMain.handle('snip:showItemInFolder', (_event, filePath) => {
+    try {
+      if (filePath && fs.existsSync(filePath)) {
+        shell.showItemInFolder(filePath);
+        return true;
+      }
+    } catch (_) {}
+    return false;
   });
 
   ipcMain.once('snip:completeSave', (_event, filePath) => {
