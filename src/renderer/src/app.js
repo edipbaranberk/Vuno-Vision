@@ -158,6 +158,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     navigate(selectedIndex);
   });
 
+  // Toggle/hide filmstrip on empty canvas click so user can view full photo unobstructed
+  let canvasClickTimer = null;
+  viewport.onCanvasClick(() => {
+    clearTimeout(canvasClickTimer);
+    canvasClickTimer = setTimeout(() => {
+      // Do not toggle if specialized modal tools are open
+      if (cropTool?.isOpen || magicEraser?.isOpen || compressorDialog?.isOpen || cutoutTool?.isOpen) return;
+      if (!galleryState || !galleryState.files || galleryState.files.length <= 1) return;
+
+      if (filmstripContainer && filmstrip.isVisible) {
+        filmstrip.hide();
+      } else if (filmstripContainer) {
+        filmstrip.show();
+      }
+    }, 200);
+  });
+
+  viewport.onCanvasDblClick(() => {
+    // Cancel canvas click on double click (zoom fit/actual)
+    clearTimeout(canvasClickTimer);
+  });
+
   // Initialize Metadata & EXIF Reader and Panel
   const metadataReader = new MetadataReader();
   const metadataPanel = new MetadataPanel(metadataPanelContainer);

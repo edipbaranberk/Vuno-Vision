@@ -66,6 +66,8 @@ export class CanvasViewport {
 
     // Callbacks
     this.onStateChangeCallbacks = new Set();
+    this.onCanvasClickCallbacks = new Set();
+    this.onCanvasDblClickCallbacks = new Set();
 
     this.initEvents();
     this.resize();
@@ -121,6 +123,11 @@ export class CanvasViewport {
       // Do not pan or capture pointer if clicking HUD, filmstrip or other UI elements!
       if (e.target !== this.canvas) return;
 
+      this.pointerDownX = e.clientX;
+      this.pointerDownY = e.clientY;
+      this.pointerDownTime = performance.now();
+      this.hasPanned = false;
+
       if (this.isColorPickerActive) {
         this.handleColorPick(e);
         return;
@@ -141,6 +148,10 @@ export class CanvasViewport {
 
     // Pointer Move
     this.container.addEventListener('pointermove', (e) => {
+      if (Math.hypot(e.clientX - this.pointerDownX, e.clientY - this.pointerDownY) > 5) {
+        this.hasPanned = true;
+      }
+
       if (!this.isDragging || !this.image) return;
 
       const deltaX = e.clientX - this.dragStartX;
@@ -161,12 +172,22 @@ export class CanvasViewport {
 
     // Pointer Up / Cancel
     const endDrag = (e) => {
+      const isClick = !this.hasPanned && 
+                      (performance.now() - this.pointerDownTime < 400) &&
+                      (Math.hypot(e.clientX - this.pointerDownX, e.clientY - this.pointerDownY) < 6);
+
       if (this.isDragging) {
         this.isDragging = false;
         this.updateCursor();
         try {
           this.container.releasePointerCapture(e.pointerId);
         } catch (_) {}
+      }
+
+      if (isClick && !this.isColorPickerActive && this.image) {
+        for (const cb of this.onCanvasClickCallbacks) {
+          cb(e);
+        }
       }
     };
 
@@ -178,6 +199,11 @@ export class CanvasViewport {
       if (this.isColorPickerActive || !this.image) return;
       // Do not trigger canvas zoom when double-clicking buttons or filmstrip items!
       if (e.target !== this.canvas) return;
+
+      for (const cb of this.onCanvasDblClickCallbacks) {
+        cb(e);
+      }
+
       const rect = this.canvas.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
@@ -572,6 +598,18 @@ export class CanvasViewport {
   onStateChange(callback) {
     if (typeof callback === 'function') {
       this.onStateChangeCallbacks.add(callback);
+    }
+  }
+
+  onCanvasClick(callback) {
+    if (typeof callback === 'function') {
+      this.onCanvasClickCallbacks.add(callback);
+    }
+  }
+
+  onCanvasDblClick(callback) {
+    if (typeof callback === 'function') {
+      this.onCanvasDblClickCallbacks.add(callback);
     }
   }
 
