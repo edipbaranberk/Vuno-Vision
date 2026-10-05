@@ -40,6 +40,15 @@ contextBridge.exposeInMainWorld('electronSnip', {
   saveVideo: (params) => {
     return ipcRenderer.invoke('snip:saveVideo', params);
   },
+  saveImageAs: (params) => {
+    return ipcRenderer.invoke('snip:saveImageAs', params);
+  },
+  completeSave: (filePath) => {
+    ipcRenderer.send('snip:completeSave', filePath);
+  },
+  getDefaultFolder: () => {
+    return ipcRenderer.invoke('snip:getDefaultFolder');
+  },
   copyText: (text) => {
     ipcRenderer.send('snip:copyText', text);
   },

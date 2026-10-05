@@ -252,6 +252,28 @@ if (!gotTheLock) {
       return handleShowInFolder(targetPath);
     });
 
+    ipcMain.handle('system:getDefaultSnipFolder', () => {
+      try {
+        const folder = path.join(app.getPath('pictures') || app.getPath('desktop'), 'Vuno Screenshots');
+        if (!fs.existsSync(folder)) {
+          fs.mkdirSync(folder, { recursive: true });
+        }
+        return folder;
+      } catch (_) {
+        return app.getPath('desktop');
+      }
+    });
+
+    ipcMain.handle('folder:openInExplorer', async (_event, folderPath) => {
+      try {
+        if (folderPath && fs.existsSync(folderPath)) {
+          await shell.openPath(folderPath);
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    });
+
     // Batch Converter folder and multi-file picker handlers
     ipcMain.handle('batch:selectFolder', async (_event, defaultPath) => {
       if (!mainWindow || mainWindow.isDestroyed()) return null;

@@ -413,6 +413,31 @@ export class WinIntegrationDialog {
               </div>
             </div>
 
+            <!-- Screen Snipping & Save Location Card -->
+            <div class="win-feature-card win-snip-folder-card">
+              <div class="win-card-info" style="width: 100%;">
+                <div class="win-card-title">💾 Ekran Kırpma & Kayıt Konumu (Farklı Kaydet)</div>
+                <div class="win-card-desc">
+                  Ekran kesme aracında (Ctrl+Shift+S / INS) <b>"Farklı Kaydet"</b> butonuna tıklandığında veya ekran kayıtlarında varsayılan olarak açılacak hedef klasör.
+                </div>
+                
+                <div class="snip-folder-row" style="display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
+                  <div class="snip-folder-pill" id="snip-folder-display" style="flex: 1; min-width: 220px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 7px 12px; font-family: monospace; font-size: 12px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Mevcut Kayıt Dizini">
+                    Yükleniyor...
+                  </div>
+                  <button type="button" class="win-btn win-btn-secondary" id="btn-select-snip-folder" style="white-space: nowrap;">
+                    <span>📁 Klasör Seç</span>
+                  </button>
+                  <button type="button" class="win-btn win-btn-ghost" id="btn-open-snip-folder" style="white-space: nowrap;" title="Klasörü Dosya Gezgini'nde Aç">
+                    <span>📂 Aç</span>
+                  </button>
+                  <button type="button" class="win-btn win-btn-ghost" id="btn-reset-snip-folder" style="white-space: nowrap;" title="Varsayılan Vuno Screenshots klasörüne sıfırla">
+                    <span>🔄 Sıfırla</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <!-- Snipping Tool & Clipboard Guide Card -->
             <div class="win-feature-card win-guide-card">
               <div class="win-card-info">
@@ -454,11 +479,67 @@ export class WinIntegrationDialog {
     this.btnPresetEssential = this.container.querySelector('#btn-toolbar-preset-essential');
     this.btnPresetAll = this.container.querySelector('#btn-toolbar-preset-all');
     this.btnPresetReset = this.container.querySelector('#btn-toolbar-preset-reset');
+    this.snipFolderDisplay = this.container.querySelector('#snip-folder-display');
+    this.btnSelectSnipFolder = this.container.querySelector('#btn-select-snip-folder');
+    this.btnOpenSnipFolder = this.container.querySelector('#btn-open-snip-folder');
+    this.btnResetSnipFolder = this.container.querySelector('#btn-reset-snip-folder');
+  }
+
+  async initSnipFolder() {
+    let saved = localStorage.getItem('vuno_snip_save_folder');
+    if (!saved && this.api && typeof this.api.getDefaultSnipFolder === 'function') {
+      try {
+        saved = await this.api.getDefaultSnipFolder();
+        if (saved) localStorage.setItem('vuno_snip_save_folder', saved);
+      } catch (_) {}
+    }
+    if (this.snipFolderDisplay) {
+      this.snipFolderDisplay.textContent = saved || 'Belirtilmedi';
+      this.snipFolderDisplay.title = saved || '';
+    }
   }
 
   bindEvents() {
     this.btnClose?.addEventListener('click', () => this.close());
     this.btnDone?.addEventListener('click', () => this.close());
+
+    this.initSnipFolder();
+
+    this.btnSelectSnipFolder?.addEventListener('click', async () => {
+      const current = localStorage.getItem('vuno_snip_save_folder') || undefined;
+      if (this.api && typeof this.api.selectExportFolder === 'function') {
+        const folder = await this.api.selectExportFolder(current);
+        if (folder) {
+          localStorage.setItem('vuno_snip_save_folder', folder);
+          if (this.snipFolderDisplay) {
+            this.snipFolderDisplay.textContent = folder;
+            this.snipFolderDisplay.title = folder;
+          }
+          this.onToast?.(`Ekran kırpma kayıt konumu güncellendi: ${folder}`);
+        }
+      }
+    });
+
+    this.btnOpenSnipFolder?.addEventListener('click', async () => {
+      const folder = localStorage.getItem('vuno_snip_save_folder');
+      if (folder && this.api && typeof this.api.openFolderInExplorer === 'function') {
+        await this.api.openFolderInExplorer(folder);
+      }
+    });
+
+    this.btnResetSnipFolder?.addEventListener('click', async () => {
+      if (this.api && typeof this.api.getDefaultSnipFolder === 'function') {
+        const def = await this.api.getDefaultSnipFolder();
+        if (def) {
+          localStorage.setItem('vuno_snip_save_folder', def);
+          if (this.snipFolderDisplay) {
+            this.snipFolderDisplay.textContent = def;
+            this.snipFolderDisplay.title = def;
+          }
+          this.onToast?.('Ekran alıntısı kayıt konumu varsayılana sıfırlandı.');
+        }
+      }
+    });
 
     this.overlay?.addEventListener('click', (e) => {
       if (e.target === this.overlay) this.close();
@@ -604,6 +685,7 @@ export class WinIntegrationDialog {
 
     this.toolbarSettings = getToolbarSettings();
     this.syncToolbarUI();
+    await this.initSnipFolder();
 
     if (this.api && typeof this.api.isContextMenuRegistered === 'function') {
       const isReg = await this.api.isContextMenuRegistered();

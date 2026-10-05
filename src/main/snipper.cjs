@@ -174,6 +174,9 @@ async function launchSnipper(mainWindow) {
     ipcMain.removeAllListeners('snip:previewMode');
     ipcMain.removeHandler('snip:upload');
     ipcMain.removeHandler('snip:saveVideo');
+    ipcMain.removeHandler('snip:saveImageAs');
+    ipcMain.removeHandler('snip:getDefaultFolder');
+    ipcMain.removeAllListeners('snip:completeSave');
     ipcMain.removeAllListeners('snip:done');
     ipcMain.removeAllListeners('snip:copy');
     ipcMain.removeAllListeners('snip:pin');
@@ -274,6 +277,82 @@ async function launchSnipper(mainWindow) {
     } catch (err) {
       console.error('saveVideo error:', err);
       return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('snip:getDefaultFolder', () => {
+    try {
+      const { app } = require('electron');
+      const target = path.join(app.getPath('pictures') || app.getPath('desktop'), 'Vuno Screenshots');
+      if (!fs.existsSync(target)) {
+        fs.mkdirSync(target, { recursive: true });
+      }
+      return target;
+    } catch (_) {
+      return null;
+    }
+  });
+
+  ipcMain.handle('snip:saveImageAs', async (_event, params) => {
+    try {
+      const { dialog, app } = require('electron');
+      let targetFolder = params?.folder;
+      if (!targetFolder || !fs.existsSync(targetFolder)) {
+        targetFolder = path.join(app.getPath('pictures') || app.getPath('desktop'), 'Vuno Screenshots');
+        if (!fs.existsSync(targetFolder)) {
+          fs.mkdirSync(targetFolder, { recursive: true });
+        }
+      }
+
+      const defaultName = params?.defaultName || `Vuno_Snip_${Date.now()}.png`;
+      const defaultPath = path.join(targetFolder, defaultName);
+
+      if (snipWindow && !snipWindow.isDestroyed()) {
+        snipWindow.setAlwaysOnTop(false);
+      }
+
+      const { canceled, filePath } = await dialog.showSaveDialog(snipWindow || mainWindow, {
+        title: 'Ekran Alıntısını Farklı Kaydet',
+        defaultPath,
+        filters: [
+          { name: 'PNG Görseli (*.png)', extensions: ['png'] },
+          { name: 'JPEG Görseli (*.jpg;*.jpeg)', extensions: ['jpg', 'jpeg'] },
+          { name: 'WebP Görseli (*.webp)', extensions: ['webp'] },
+          { name: 'Tüm Dosyalar (*.*)', extensions: ['*'] }
+        ]
+      });
+
+      if (snipWindow && !snipWindow.isDestroyed()) {
+        snipWindow.setAlwaysOnTop(true, 'screen-saver');
+      }
+
+      if (canceled || !filePath) return { success: false, canceled: true };
+
+      const dataUrl = params?.dataUrl || '';
+      const b64Idx = dataUrl.indexOf(';base64,');
+      const base64Data = b64Idx !== -1 
+        ? dataUrl.slice(b64Idx + 8) 
+        : dataUrl.replace(/^data:[^,]*,/, '');
+      const buffer = Buffer.from(base64Data, 'base64');
+      await fs.promises.writeFile(filePath, buffer);
+      return { success: true, filePath };
+    } catch (err) {
+      console.error('saveImageAs error:', err);
+      if (snipWindow && !snipWindow.isDestroyed()) {
+        snipWindow.setAlwaysOnTop(true, 'screen-saver');
+      }
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.once('snip:completeSave', (_event, filePath) => {
+    cleanup();
+    if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+      mainWindow.focus();
+      if (filePath) {
+        mainWindow.webContents.send('snip:saved', filePath);
+      }
     }
   });
 

@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('vunoAPI', {
   showItemInFolder: (targetPath) => ipcRenderer.invoke('export:showInFolder', targetPath),
   selectExportFolder: (defaultPath) => ipcRenderer.invoke('batch:selectFolder', defaultPath),
   selectBatchFiles: () => ipcRenderer.invoke('batch:selectFiles'),
+  getDefaultSnipFolder: () => ipcRenderer.invoke('system:getDefaultSnipFolder'),
+  openFolderInExplorer: (dirPath) => ipcRenderer.invoke('folder:openInExplorer', dirPath),
 
   // Smart Gallery Operations (Safe & Local Only)
   scanDirectoryFiles: (dirPath) => ipcRenderer.invoke('smartGallery:scanDirectoryFiles', dirPath),
