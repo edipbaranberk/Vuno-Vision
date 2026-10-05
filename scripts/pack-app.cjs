@@ -66,4 +66,45 @@ execSync(`npx asar pack "${tempDir}" "${asarTarget}"`, { cwd: rootDir, stdio: 'i
 console.log('5. Cleaning staging...');
 fs.rmSync(tempDir, { recursive: true, force: true });
 
-console.log('✓ Successfully packed latest Vuno Vision into release/win-unpacked/resources/app.asar!');
+// 6. Ensure Windows executable icon and AppData icon are patched
+async function updateExecutableIcon() {
+  console.log('6. Updating Windows executable icon and AppData icon cache...');
+  try {
+    const { rcedit } = require('rcedit');
+    const exePath = path.join(rootDir, 'release', 'win-unpacked', 'Vuno Vision.exe');
+    const iconPath = path.join(rootDir, 'build', 'icon.ico');
+    if (fs.existsSync(exePath) && fs.existsSync(iconPath)) {
+      await rcedit(exePath, {
+        icon: iconPath,
+        'version-string': {
+          ProductName: 'Vuno Vision',
+          FileDescription: 'Vuno Vision Next-Gen Image Viewer',
+          CompanyName: 'Vuno'
+        }
+      });
+      console.log('✓ Executable icon successfully updated with rcedit.');
+    }
+  } catch (err) {
+    console.warn('Note: Could not patch exe with rcedit:', err.message);
+  }
+
+  try {
+    const localAppData = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || 'C:\\Users\\edipbaranberk', 'AppData\\Local');
+    const targetDir = path.join(localAppData, 'VunoVision');
+    const targetIcon = path.join(targetDir, 'icon.ico');
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
+    }
+    const iconPath = path.join(rootDir, 'build', 'icon.ico');
+    if (fs.existsSync(iconPath)) {
+      fs.copyFileSync(iconPath, targetIcon);
+      console.log('✓ AppData\\Local\\VunoVision\\icon.ico updated.');
+    }
+  } catch (err) {
+    console.warn('Note: Could not copy icon to AppData:', err.message);
+  }
+}
+
+updateExecutableIcon().then(() => {
+  console.log('✓ Successfully packed latest Vuno Vision into release/win-unpacked/resources/app.asar!');
+});

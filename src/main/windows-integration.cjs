@@ -171,6 +171,36 @@ function writeClipboardImage(dataUrl) {
 }
 
 /**
+ * Resolve or copy clean high-res Vuno Vision icon to AppData\\Local\\VunoVision\\icon.ico
+ * @returns {string|null}
+ */
+function getAppIconPath() {
+  const localAppData = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || 'C:\\Users\\edipbaranberk', 'AppData\\Local');
+  const targetDir = path.join(localAppData, 'VunoVision');
+  const targetIcon = path.join(targetDir, 'icon.ico');
+  try {
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
+    }
+    const sourceCandidates = [
+      path.join(__dirname, '../../build/icon.ico'),
+      path.join(__dirname, '../renderer/assets/logo.ico'),
+      path.join(process.resourcesPath || '', 'build/icon.ico'),
+      path.join(process.resourcesPath || '', 'icon.ico')
+    ];
+    for (const src of sourceCandidates) {
+      if (fs.existsSync(src)) {
+        try {
+          fs.copyFileSync(src, targetIcon);
+          break;
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+  return fs.existsSync(targetIcon) ? targetIcon : null;
+}
+
+/**
  * Register Windows Explorer Right-Click Context Menu ("Vuno Vision ile Aç")
  * Stores in HKCU\\Software\\Classes\\* and Directory
  * @param {string} exePath 
@@ -186,17 +216,19 @@ async function registerContextMenu(exePath) {
     }
   }
   const quoteExe = `"${targetExe}"`;
+  const iconPath = getAppIconPath();
+  const iconRef = iconPath || targetExe;
 
   // 1. Files: HKCU\Software\Classes\*\shell\VunoVision
   const fileKey = 'HKCU\\Software\\Classes\\*\\shell\\VunoVision';
   await runReg(['add', fileKey, '/ve', '/d', 'Vuno Vision ile Aç', '/f']);
-  await runReg(['add', fileKey, '/v', 'Icon', '/d', targetExe, '/f']);
+  await runReg(['add', fileKey, '/v', 'Icon', '/d', iconRef, '/f']);
   await runReg(['add', `${fileKey}\\command`, '/ve', '/d', `${quoteExe} "%1"`, '/f']);
 
   // 2. Directories: HKCU\Software\Classes\Directory\shell\VunoVision
   const dirKey = 'HKCU\\Software\\Classes\\Directory\\shell\\VunoVision';
   await runReg(['add', dirKey, '/ve', '/d', 'Vuno Vision ile Aç', '/f']);
-  await runReg(['add', dirKey, '/v', 'Icon', '/d', targetExe, '/f']);
+  await runReg(['add', dirKey, '/v', 'Icon', '/d', iconRef, '/f']);
   await runReg(['add', `${dirKey}\\command`, '/ve', '/d', `${quoteExe} "%1"`, '/f']);
 
   return { success: true, message: 'Windows sağ tık menüsüne başarıyla eklendi.' };
@@ -243,6 +275,8 @@ async function registerDefaultViewer(exePath) {
   const progId = 'VunoVision.Image';
   const targetDir = path.dirname(targetExe);
   const quoteExe = `"${targetExe}"`;
+  const iconPath = getAppIconPath();
+  const iconRef = iconPath ? iconPath : `${targetExe},0`;
 
   // 1. RegisteredApplications (Windows Settings 'Varsayılan Uygulamalar' aramasında Vuno Vision'ı listeler)
   await runReg(['add', 'HKCU\\Software\\RegisteredApplications', '/v', 'Vuno Vision', '/t', 'REG_SZ', '/d', 'Software\\VunoVision\\Capabilities', '/f']);
@@ -251,7 +285,7 @@ async function registerDefaultViewer(exePath) {
   const capKey = 'HKCU\\Software\\VunoVision\\Capabilities';
   await runReg(['add', capKey, '/v', 'ApplicationName', '/t', 'REG_SZ', '/d', 'Vuno Vision', '/f']);
   await runReg(['add', capKey, '/v', 'ApplicationDescription', '/t', 'REG_SZ', '/d', 'Vuno Vision Hızlı ve Akıllı Resim Görüntüleyici', '/f']);
-  await runReg(['add', capKey, '/v', 'ApplicationIcon', '/t', 'REG_SZ', '/d', `${targetExe},0`, '/f']);
+  await runReg(['add', capKey, '/v', 'ApplicationIcon', '/t', 'REG_SZ', '/d', iconRef, '/f']);
 
   for (const ext of exts) {
     await runReg(['add', `${capKey}\\FileAssociations`, '/v', ext, '/t', 'REG_SZ', '/d', progId, '/f']);
@@ -260,7 +294,7 @@ async function registerDefaultViewer(exePath) {
   // 3. Applications\\Vuno Vision.exe
   const appKey = 'HKCU\\Software\\Classes\\Applications\\Vuno Vision.exe';
   await runReg(['add', appKey, '/v', 'FriendlyAppName', '/t', 'REG_SZ', '/d', 'Vuno Vision', '/f']);
-  await runReg(['add', `${appKey}\\DefaultIcon`, '/ve', '/t', 'REG_SZ', '/d', `${targetExe},0`, '/f']);
+  await runReg(['add', `${appKey}\\DefaultIcon`, '/ve', '/t', 'REG_SZ', '/d', iconRef, '/f']);
   await runReg(['add', `${appKey}\\shell\\open\\command`, '/ve', '/t', 'REG_SZ', '/d', `${quoteExe} "%1"`, '/f']);
   for (const ext of exts) {
     await runReg(['add', `${appKey}\\SupportedTypes`, '/v', ext, '/t', 'REG_SZ', '/d', '', '/f']);
@@ -269,7 +303,7 @@ async function registerDefaultViewer(exePath) {
   // 4. ProgID (VunoVision.Image)
   const progIdKey = `HKCU\\Software\\Classes\\${progId}`;
   await runReg(['add', progIdKey, '/ve', '/d', 'Vuno Vision Görsel Dosyası', '/f']);
-  await runReg(['add', `${progIdKey}\\DefaultIcon`, '/ve', '/d', `${targetExe},0`, '/f']);
+  await runReg(['add', `${progIdKey}\\DefaultIcon`, '/ve', '/d', iconRef, '/f']);
   await runReg(['add', `${progIdKey}\\shell\\open\\command`, '/ve', '/d', `${quoteExe} "%1"`, '/f']);
 
   // 5. OpenWithProgids & OpenWithList
@@ -282,7 +316,17 @@ async function registerDefaultViewer(exePath) {
   await runReg(['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Vuno Vision.exe', '/ve', '/t', 'REG_SZ', '/d', targetExe, '/f']);
   await runReg(['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Vuno Vision.exe', '/v', 'Path', '/t', 'REG_SZ', '/d', targetDir, '/f']);
 
-  // 7. Launch Windows Default Apps Settings page
+  // 7. Windows Settings 'Yüklü Uygulamalar' / Program Ekle-Kaldır kaydı
+  const uninstallKey = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\VunoVision';
+  await runReg(['add', uninstallKey, '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'Vuno Vision', '/f']);
+  await runReg(['add', uninstallKey, '/v', 'DisplayIcon', '/t', 'REG_SZ', '/d', iconRef, '/f']);
+  await runReg(['add', uninstallKey, '/v', 'DisplayVersion', '/t', 'REG_SZ', '/d', '1.0.0', '/f']);
+  await runReg(['add', uninstallKey, '/v', 'Publisher', '/t', 'REG_SZ', '/d', 'Vuno', '/f']);
+  await runReg(['add', uninstallKey, '/v', 'InstallLocation', '/t', 'REG_SZ', '/d', targetDir, '/f']);
+  await runReg(['add', uninstallKey, '/v', 'NoModify', '/t', 'REG_DWORD', '/d', '1', '/f']);
+  await runReg(['add', uninstallKey, '/v', 'NoRepair', '/t', 'REG_DWORD', '/d', '1', '/f']);
+
+  // 8. Launch Windows Default Apps Settings page
   execFile('cmd.exe', ['/c', 'start', 'ms-settings:defaultapps'], { windowsHide: true }, () => {});
 
   return { success: true, message: 'Windows kayıt defteri güncellendi. Vuno Vision varsayılan uygulamalara eklendi.' };
