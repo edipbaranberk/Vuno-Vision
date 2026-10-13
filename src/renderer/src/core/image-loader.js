@@ -92,6 +92,48 @@ export class ImageLoader {
       return await this._loadViaHeicWorker(blob, filePath, signal);
     }
 
+    // Route 1.5: Animated GIF / WebP / APNG via WebCodecs ImageDecoder
+    if (typeof ImageDecoder !== 'undefined' && (ext === '.gif' || ext === '.webp' || ext === '.apng')) {
+      try {
+        const mimeType = ext === '.gif' ? 'image/gif' : (ext === '.webp' ? 'image/webp' : 'image/png');
+        const decoder = new ImageDecoder({ data: blob.stream(), type: mimeType });
+        await decoder.tracks.ready;
+        const track = decoder.tracks.selectedTrack;
+
+        if (track && track.animated && track.frameCount > 1) {
+          const frameCount = track.frameCount;
+          const frames = [];
+
+          for (let i = 0; i < frameCount; i++) {
+            if (signal?.aborted) throw new DOMException('Yükleme iptal edildi', 'AbortError');
+            const result = await decoder.decode({ frameIndex: i });
+            const bmp = await createImageBitmap(result.image);
+            const durationMs = Math.max(20, Math.round((result.image.duration || 100000) / 1000));
+            result.image.close();
+            frames.push({
+              bitmap: bmp,
+              duration: durationMs,
+            });
+          }
+
+          return {
+            bitmap: frames[0].bitmap,
+            width: frames[0].bitmap.width,
+            height: frames[0].bitmap.height,
+            path: filePath,
+            isHeic: false,
+            isRaw: false,
+            format: ext.replace('.', ''),
+            isAnimated: true,
+            frames,
+            frameCount,
+          };
+        }
+      } catch (animErr) {
+        console.warn('Animated ImageDecoder fallback to standard bitmap:', animErr);
+      }
+    }
+
     // Route 2: Native formats & Camera RAW embedded previews
     try {
       const bitmap = await createImageBitmap(blob, {
@@ -105,6 +147,7 @@ export class ImageLoader {
         path: filePath,
         isHeic: false,
         isRaw,
+        format: ext.replace('.', ''),
       };
     } catch (err) {
       // Route 3: Vector graphics (SVG) or atypical headers fallback

@@ -1,0 +1,117 @@
+VUNO VISION - SON KULLANICI LİSANS SÖZLEŞMESİ (EULA)
+END USER LICENSE AGREEMENT (EULA)
+
+Sürüm / Version: 1.0
+Son Güncelleme / Last Updated: 11 Ekim 2026 / October 11, 2026
+Geliştirici / Developer: Vunera (vunerateam@gmail.com)
+Web: https://www.vunera.info/vision
+
+================================================================================
+TÜRKÇE (TR)
+================================================================================
+
+LÜTFEN BU YAZILIMI (VUNO VISION) İNDİRMEDEN, YÜKLEMEDEN VEYA KULLANMADAN ÖNCE 
+BU SÖZLEŞMEYİ DİKKATLE OKUYUNUZ. YAZILIMI KULLANARAK BU SÖZLEŞMENİN TÜM ŞARTLARINI 
+KABUL ETMİŞ SAYILIRSINIZ. ŞARTLARI KABUL ETMİYORSANIZ YAZILIMI KULLANMAYINIZ VE 
+BİLGİSAYARINIZDAN KALDIRINIZ.
+
+1. LİSANS TANIMI VE KULLANIM HAKKI (ÜCRETSİZ / FREEWARE)
+Vuno Vision, Vunera tarafından kullanıcılara tamamen ÜCRETSİZ (Freeware) olarak 
+sunulan tescilli (kapalı kaynak) bir masaüstü resim görüntüleme ve düzenleme yazılımıdır. 
+Bu sözleşme ile size, yazılımı kişisel veya ticari amaçlarla tek veya birden fazla 
+bilgisayarda çalıştırmak ve kullanmak üzere münhasır olmayan, devredilemez bir kullanım 
+hakkı tanınmaktadır.
+
+2. MÜLKİYET VE FİKRİ MÜLKİYET HAKLARI (KAPALI KAYNAK)
+Yazılımın kaynak kodları, derlenmiş dosyaları, arayüz tasarımları, logoları, grafik 
+varlıkları, belgeleri ve tüm fikri mülkiyet hakları münhasıran Vunera'ya aittir. 
+Bu yazılım satılmamakta, yalnızca lisanslanmaktadır.
+
+3. KISITLAMALAR
+Kullanıcılar aşağıdaki eylemleri gerçekleştiremez:
+a) Yazılımı tersine mühendisliğe tabi tutmak (reverse engineering), kaynak koda dönüştürmek 
+   (decompile), parçalarına ayırmak (disassemble) veya kaynak kodlarını elde etmeye çalışmak.
+b) Yazılımı veya herhangi bir parçasını satmak, kiralamak, lisanslamak ya da ticari bir bedel 
+   karşılığında üçüncü şahıslara dağıtmak.
+c) Yazılımı değiştirerek, adını değiştirerek veya kaynak kodunu türeterek kendi ürünü gibi yayınlamak.
+d) Yazılımın içindeki telif hakkı, marka veya mülkiyet bildirimlerini silmek veya değiştirmek.
+
+4. YENİDEN DAĞITIM (REDISTRIBUTION)
+Yazılımın orijinal kurulum veya taşınabilir (portable) paketleri, herhangi bir ücret talep 
+edilmeksizin, üzerinde hiçbir değişiklik yapılmaksızın ve Vunera'ya ait olduğu açıkça 
+belirtilerek serbestçe paylaşılabilir. Kurulum paketlerine zararlı yazılım, reklam eklentisi 
+veya üçüncü taraf araçlar enjekte edilerek dağıtılması kesinlikle yasaktır.
+
+5. VERİ GİZLİLİĞİ VE YEREL İŞLEME (LOCAL-FIRST)
+Vuno Vision, kullanıcı gizliliğini temel ilke kabul eder. Yazılım, görüntülediğiniz veya 
+düzenlediğiniz resimleri, fotoğrafları, EXIF meta verilerini ya da renk bilgilerini hiçbir 
+harici sunucuya veya bulut altyapısına göndermez. Tüm işlemler tamamen yerel donanımınızda 
+ve cihazınızın belleğinde gerçekleşir.
+
+6. GARANTİ REDDİ (DISCLAIMER OF WARRANTY - "AS IS")
+BU YAZILIM, HERHANGİ BİR AÇIK VEYA ZIMNİ GARANTİ OLMAKSIZIN "OLDUĞU GİBİ" (AS IS) 
+SAĞLANMAKTADIR. TİCARETE ELVERİŞLİLİK, BELİRLİ BİR AMACA UYGUNLUK VE İHLAL ETMEME 
+GARANTİLERİ DÂHİL ANCAK BUNLARLA SINIRLI OLMAMAK ÜZERE HİÇBİR GARANTİ VERİLMEMEKTEDİR. 
+YAZILIMIN KULLANIMINDAN VEYA PERFORMANSINDAN DOĞABİLECEK TÜM RİSKLER KULLANICIYA AİTTİR.
+
+7. SORUMLULUĞUN SINIRLANDIRILMASI (LIMITATION OF LIABILITY)
+VUNERA VEYA GELİŞTİRİCİLERİ, BU YAZILIMIN KULLANIMINDAN VEYA KULLANILAMAMASINDAN 
+KAYNAKLANAN HİÇBİR DOĞRUDAN, DOLAYLI, ARIZİ, ÖZEL VEYA CEZAİ ZARARDAN (VERİ KAYBI, 
+BOZULAN GÖRSELLER, İŞ KESİNTİSİ, BİLGİSAYAR HASARI VEYA KÂR KAYBI DÂHİL) SORUMLU 
+TUTULAMAZ.
+
+8. ÜÇÜNCÜ TARAF BİLEŞENLER
+Yazılım, açık kaynak lisansları (MIT, ISC, LGPL) altında lisanslanmış üçüncü taraf kütüphaneler 
+kullanmaktadır. Bu bileşenlerin lisans detayları THIRD_PARTY_LICENSES dosyasında belirtilmiştir.
+
+================================================================================
+ENGLISH (EN)
+================================================================================
+
+PLEASE READ THIS AGREEMENT CAREFULLY BEFORE DOWNLOADING, INSTALLING, OR USING 
+VUNO VISION. BY USING THIS SOFTWARE, YOU AGREE TO BE BOUND BY THE TERMS OF THIS 
+AGREEMENT. IF YOU DO NOT AGREE, DO NOT INSTALL OR USE THE SOFTWARE AND DELETE IT.
+
+1. GRANT OF LICENSE (FREEWARE)
+Vuno Vision is proprietary, closed-source desktop software provided by Vunera free 
+of charge (Freeware). Vunera grants you a non-exclusive, non-transferable, royalty-free 
+license to install, run, and use the Software on compatible Windows devices for personal 
+or commercial viewing purposes.
+
+2. OWNERSHIP & INTELLECTUAL PROPERTY
+The Software, including its source code, binaries, UI designs, graphics, branding, 
+and documentation, is the exclusive intellectual property of Vunera. The Software is 
+licensed, not sold.
+
+3. RESTRICTIONS
+You may not:
+a) Decompile, disassemble, reverse engineer, or attempt to derive the source code of the Software.
+b) Sell, rent, lease, sublicense, or distribute the Software for commercial financial gain.
+c) Modify, adapt, translate, or create derivative works based upon the Software.
+d) Remove or alter any proprietary notices, labels, or copyright marks on or within the Software.
+
+4. REDISTRIBUTION
+You may redistribute original, unmodified setup and portable binaries of Vuno Vision free 
+of charge, provided that full attribution to Vunera is maintained and no adware, malware, or 
+wrapper installers are bundled.
+
+5. PRIVACY & LOCAL PROCESSING
+Vuno Vision processes all images, EXIF metadata, adjustments, and color analyses strictly 
+locally on your machine (Local-First). No image files or personal data are ever uploaded 
+to external servers or cloud services.
+
+6. DISCLAIMER OF WARRANTIES ("AS IS")
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, 
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR 
+PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE DEVELOPER OR VUNERA BE LIABLE FOR 
+ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM OR IN CONNECTION WITH THE SOFTWARE.
+
+7. LIMITATION OF LIABILITY
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL VUNERA BE LIABLE FOR 
+ANY SPECIAL, INCIDENTAL, INDIRECT, OR CONSEQUENTIAL DAMAGES WHATSOEVER (INCLUDING, WITHOUT 
+LIMITATION, DAMAGES FOR LOSS OF DATA, CORRUPTED IMAGES, BUSINESS INTERRUPTION, OR COMPUTER 
+MALFUNCTION) ARISING OUT OF THE USE OF OR INABILITY TO USE THE SOFTWARE.
+
+8. THIRD-PARTY COMPONENTS
+This application utilizes open-source components (including Electron, exifr, and libheif-js) 
+licensed under MIT, ISC, and LGPL-3.0. Refer to THIRD_PARTY_LICENSES for details.

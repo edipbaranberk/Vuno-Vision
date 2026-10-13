@@ -229,99 +229,161 @@
       white-space: nowrap;
     }
 
-    /* Floating Actions Bar under selection */
+    /* Minimalist Unified Actions Bar */
     .snip-actions-bar {
       position: absolute;
       display: none;
       align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      background: rgba(10, 15, 26, 0.96);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 9999px;
+      gap: 6px;
+      padding: 6px 8px;
+      background: rgba(14, 18, 26, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
       backdrop-filter: blur(24px);
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 242, 254, 0.15);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8), 0 0 1px rgba(255, 255, 255, 0.2);
       z-index: 120;
     }
 
     .snip-btn {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 15px;
-      border: none;
-      border-radius: 9999px;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       transition: all 0.15s ease;
+      white-space: nowrap;
     }
 
-    .snip-btn-confirm {
-      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    .snip-btn svg {
+      flex-shrink: 0;
+      color: currentColor;
+    }
+
+    .snip-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.24);
       color: #ffffff;
-      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.4);
-    }
-    .snip-btn-confirm:hover {
-      filter: brightness(1.15);
       transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
 
-    .snip-btn-copy {
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #f1f5f9;
-    }
-    .snip-btn-copy:hover {
+    .snip-btn:active {
       background: rgba(255, 255, 255, 0.2);
-      color: #ffffff;
-      transform: translateY(-1px);
+      transform: translateY(0);
     }
 
-    .snip-btn-save {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #ffffff;
-      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.4);
-    }
-    .snip-btn-save:hover {
-      filter: brightness(1.15);
-      transform: translateY(-1px);
-    }
-    .snip-btn-save:disabled {
-      opacity: 0.75;
+    .snip-btn:disabled {
+      opacity: 0.65;
       cursor: wait !important;
       transform: none !important;
     }
 
-    .snip-btn-saveas {
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(52, 211, 153, 0.45);
-      color: #34d399;
-    }
-    .snip-btn-saveas:hover {
-      background: rgba(16, 185, 129, 0.3);
-      color: #ffffff;
-      transform: translateY(-1px);
-    }
-    .snip-btn-saveas:disabled {
-      opacity: 0.75;
-      cursor: wait !important;
-      transform: none !important;
+    /* All action buttons are strictly minimalist and uniform single color */
+    .snip-btn-confirm,
+    .snip-btn-copy,
+    .snip-btn-save,
+    .snip-btn-saveas,
+    .snip-btn-record,
+    .snip-btn-pin,
+    .snip-btn-upload,
+    .snip-btn-ocr {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      color: #e2e8f0;
     }
 
-    .snip-btn-upload {
-      background: linear-gradient(135deg, #8b5cf6, #6366f1);
+    /* Floating Annotation Toolbar */
+    .snip-annot-bar {
+      position: absolute;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      background: rgba(14, 18, 26, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      backdrop-filter: blur(24px);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.8), 0 0 1px rgba(255, 255, 255, 0.2);
+      z-index: 125;
+    }
+
+    .annot-tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .annot-tool-btn svg {
+      flex-shrink: 0;
+      color: currentColor;
+    }
+
+    .annot-tool-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
       color: #ffffff;
-      box-shadow: 0 2px 12px rgba(139, 92, 246, 0.4);
     }
-    .snip-btn-upload:hover {
-      filter: brightness(1.18);
-      transform: translateY(-1px);
+
+    .annot-tool-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #00f2fe;
     }
-    .snip-btn-upload:disabled {
-      opacity: 0.75;
-      cursor: wait !important;
-      transform: none !important;
+
+    .annot-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .annot-colors {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .annot-color-dot {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease;
+    }
+
+    .annot-color-dot:hover {
+      transform: scale(1.18);
+    }
+
+    .annot-color-dot.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+    }
+
+    .snip-bar-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 0 2px;
+      flex-shrink: 0;
     }
 
     .snip-btn-cancel {
@@ -331,30 +393,18 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(239, 68, 68, 0.18);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      color: #f87171;
-      border-radius: 50%;
-      font-size: 15px;
-    }
-    
-    .snip-btn-record {
-      background: linear-gradient(135deg, #ef4444, #dc2626);
-      color: #ffffff;
-      box-shadow: 0 2px 10px rgba(239, 68, 68, 0.4);
-    }
-    .snip-btn-record:hover {
-      filter: brightness(1.15);
-      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      color: #94a3b8;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
     }
 
-    .snip-btn-pin {
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #38bdf8;
-    }
-    .snip-btn-pin:hover {
-      background: rgba(56, 189, 248, 0.25);
+    .snip-btn-cancel:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.22);
       color: #ffffff;
       transform: translateY(-1px);
     }
@@ -728,30 +778,83 @@
   <!-- Coordinate & Dimensions Badge (ShareX format: X: ... Y: ... G: ... Y: ...) -->
   <div class="snip-dims-badge" id="dims-badge">X: 0 Y: 0 G: 0 Y: 0</div>
 
+  <!-- Floating Annotation Toolbar -->
+  <div class="snip-annot-bar" id="annot-bar">
+    <button type="button" class="annot-tool-btn active" data-tool="select" title="Seçim Modu">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7 18 3-7 7-3L3 3z"/></svg>
+      <span>Seç</span>
+    </button>
+    <button type="button" class="annot-tool-btn" data-tool="arrow" title="Ok Çiz (Yön İpucu)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="12 5 19 5 19 12"/></svg>
+      <span>Ok</span>
+    </button>
+    <button type="button" class="annot-tool-btn" data-tool="rect" title="Dikdörtgen Çerçeve">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+      <span>Kutu</span>
+    </button>
+    <button type="button" class="annot-tool-btn" data-tool="blur" title="Sansür / Mozaik (Hassas Bilgileri Gizle)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      <span>Sansür</span>
+    </button>
+    <button type="button" class="annot-tool-btn" data-tool="pen" title="Serbest Çizim Kalemi">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+      <span>Kalem</span>
+    </button>
+    <div class="annot-sep"></div>
+    <div class="annot-colors">
+      <button type="button" class="annot-color-dot active" data-color="#ef4444" style="background:#ef4444;" title="Kırmızı"></button>
+      <button type="button" class="annot-color-dot" data-color="#00f2fe" style="background:#00f2fe;" title="Camgöbeği"></button>
+      <button type="button" class="annot-color-dot" data-color="#eab308" style="background:#eab308;" title="Sarı"></button>
+      <button type="button" class="annot-color-dot" data-color="#ffffff" style="background:#ffffff;" title="Beyaz"></button>
+    </div>
+    <div class="annot-sep"></div>
+    <button type="button" class="annot-tool-btn" id="btn-annot-undo" title="Geri Al (Ctrl+Z)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+      <span>Geri Al</span>
+    </button>
+    <button type="button" class="annot-tool-btn" id="btn-annot-clear" title="Tüm Çizimleri Temizle">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    </button>
+  </div>
+
   <!-- Floating Actions Bar -->
   <div class="snip-actions-bar" id="actions-bar">
     <button type="button" class="snip-btn snip-btn-confirm" id="btn-confirm" title="Vuno Vision'a Aktar (Enter / Çift Tık)">
-      <span>✓ Vuno Vision'a Aktar</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Vuno Vision'a Aktar</span>
     </button>
     <button type="button" class="snip-btn snip-btn-copy" id="btn-copy" title="Panoya Kopyala (Ctrl+C)">
-      <span>📋 Kopyala</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span>Kopyala</span>
+    </button>
+    <button type="button" class="snip-btn snip-btn-ocr" id="btn-ocr" title="Ekrandan Anında Metin Kopyala (OCR - PowerToys Stili)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+      <span>Metni Kopyala</span>
     </button>
     <button type="button" class="snip-btn snip-btn-save" id="btn-quick-save" title="Kaydet (Ayarlardaki klasöre sormadan doğrudan kaydeder)">
-      <span>💾 Kaydet</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      <span>Kaydet</span>
     </button>
     <button type="button" class="snip-btn snip-btn-saveas" id="btn-save-as" title="Farklı Kaydet (Ctrl+S / İstediğiniz konuma kaydedin)">
-      <span>📂 Farklı Kaydet</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      <span>Farklı Kaydet</span>
     </button>
     <button type="button" class="snip-btn snip-btn-record" id="btn-record" title="Bölgesel Sesli Ekran Kaydı Başlat">
-      <span>🎥 Ekranı Kaydet</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+      <span>Ekranı Kaydet</span>
     </button>
     <button type="button" class="snip-btn snip-btn-pin" id="btn-pin" title="Masaüstüne İğnele (Kayan Referans Modu)">
-      <span>📌 İğnele</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14l-2-6V5a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v6l-2 6z"/></svg>
+      <span>İğnele</span>
     </button>
     <button type="button" class="snip-btn snip-btn-upload" id="btn-upload" title="Hızlı Yükle ve Linki Kopyala">
-      <span>☁️ Hızlı Yükle</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 13 12 7 9 10"/><polyline points="12 7 15 10"/></svg>
+      <span>Hızlı Yükle</span>
     </button>
-    <button type="button" class="snip-btn snip-btn-cancel" id="btn-cancel" title="İptal (ESC / Sağ Tık)">&times;</button>
+    <div class="snip-bar-sep"></div>
+    <button type="button" class="snip-btn-cancel" id="btn-cancel" title="İptal (ESC / Sağ Tık)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
   </div>
 
   <!-- Detailed Success Toast Modal -->
@@ -822,6 +925,9 @@
         <button type="button" class="snip-btn snip-btn-confirm" id="btn-video-save">
           <span>💾 Videoyu Kaydet</span>
         </button>
+        <button type="button" class="snip-btn snip-btn-save" id="btn-video-gif" title="Hızlı Animasyonlu GIF Olarak Dışa Aktar">
+          <span>🎞️ GIF Olarak Kaydet</span>
+        </button>
         <button type="button" class="snip-btn snip-btn-copy" id="btn-video-copy">
           <span>📋 Panoya Kopyala</span>
         </button>
@@ -842,12 +948,17 @@
     const hintCancelBtn = document.getElementById('hint-cancel-btn');
     const dimsBadge = document.getElementById('dims-badge');
     const actionsBar = document.getElementById('actions-bar');
+    const annotBar = document.getElementById('annot-bar');
     const btnConfirm = document.getElementById('btn-confirm');
     const btnCopy = document.getElementById('btn-copy');
+    const btnOcr = document.getElementById('btn-ocr');
     const btnQuickSave = document.getElementById('btn-quick-save');
     const btnSaveAs = document.getElementById('btn-save-as');
     const btnUpload = document.getElementById('btn-upload');
     const btnCancel = document.getElementById('btn-cancel');
+    const btnVideoGif = document.getElementById('btn-video-gif');
+    const btnAnnotUndo = document.getElementById('btn-annot-undo');
+    const btnAnnotClear = document.getElementById('btn-annot-clear');
 
     // Toast elements
     const successToast = document.getElementById('snip-success-toast');
@@ -877,6 +988,182 @@
     let toastCountdownInterval = null;
     let remainingSeconds = 7;
     let isHoveringToast = false;
+
+    // Annotation state
+    let currentTool = 'select'; // 'select' | 'arrow' | 'rect' | 'blur' | 'pen'
+    let currentColor = '#ef4444';
+    let annotations = [];
+    let activeAnnotation = null;
+    let isAnnotating = false;
+
+    function updateCursor() {
+      if (hasSelection && currentTool !== 'select') {
+        document.body.style.cursor = 'crosshair';
+      } else {
+        document.body.style.cursor = '';
+      }
+    }
+
+    document.querySelectorAll('.annot-tool-btn[data-tool]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.annot-tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTool = btn.dataset.tool;
+        updateCursor();
+      });
+    });
+
+    document.querySelectorAll('.annot-color-dot').forEach(dot => {
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.annot-color-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+        currentColor = dot.dataset.color;
+      });
+    });
+
+    btnAnnotUndo?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (annotations.length > 0) {
+        annotations.pop();
+        draw();
+      }
+    });
+
+    btnAnnotClear?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (annotations.length > 0) {
+        annotations = [];
+        draw();
+      }
+    });
+
+    function drawArrow(c, fromX, fromY, toX, toY, color, width = 3) {
+      const headlen = Math.max(12, width * 4.2);
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      const angle = Math.atan2(dy, dx);
+
+      c.save();
+      c.strokeStyle = color;
+      c.fillStyle = color;
+      c.lineWidth = width;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+
+      c.beginPath();
+      c.moveTo(fromX, fromY);
+      c.lineTo(toX, toY);
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(toX, toY);
+      c.lineTo(toX - headlen * Math.cos(angle - Math.PI / 7), toY - headlen * Math.sin(angle - Math.PI / 7));
+      c.lineTo(toX - headlen * Math.cos(angle + Math.PI / 7), toY - headlen * Math.sin(angle + Math.PI / 7));
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+
+    function drawRect(c, x1, y1, x2, y2, color, width = 3) {
+      const rx = Math.min(x1, x2);
+      const ry = Math.min(y1, y2);
+      const rw = Math.abs(x2 - x1);
+      const rh = Math.abs(y2 - y1);
+      c.save();
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.lineJoin = 'round';
+      c.strokeRect(rx, ry, rw, rh);
+      c.restore();
+    }
+
+    function drawPen(c, points, color, width = 3) {
+      if (!points || points.length < 2) return;
+      c.save();
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) {
+        c.lineTo(points[i].x, points[i].y);
+      }
+      c.stroke();
+      c.restore();
+    }
+
+    function renderMosaicOnScreen(c, bx, by, bw, bh, blockSize = 10) {
+      if (bw < 3 || bh < 3) return;
+      try {
+        const scaleX = screenImg && screenImg.naturalWidth ? (screenImg.naturalWidth / window.innerWidth) : dpr;
+        const scaleY = screenImg && screenImg.naturalHeight ? (screenImg.naturalHeight / window.innerHeight) : dpr;
+        const sx = Math.round(bx * scaleX);
+        const sy = Math.round(by * scaleY);
+        const sw = Math.round(bw * scaleX);
+        const sh = Math.round(bh * scaleY);
+
+        const miniW = Math.max(1, Math.round(bw / blockSize));
+        const miniH = Math.max(1, Math.round(bh / blockSize));
+        const mini = document.createElement('canvas');
+        mini.width = miniW;
+        mini.height = miniH;
+        const mCtx = mini.getContext('2d');
+        if (screenImg && screenImg.complete && screenImg.naturalWidth > 0) {
+          mCtx.drawImage(screenImg, sx, sy, sw, sh, 0, 0, miniW, miniH);
+        } else {
+          mCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, miniW, miniH);
+        }
+
+        c.save();
+        c.imageSmoothingEnabled = false;
+        c.drawImage(mini, 0, 0, miniW, miniH, bx, by, bw, bh);
+        c.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        c.lineWidth = 1;
+        c.strokeRect(bx, by, bw, bh);
+        c.restore();
+      } catch (_) {}
+    }
+
+    function drawMosaicOnExport(targetCtx, sourceCanvas, x, y, w, h, blockSize = 10) {
+      if (w < 2 || h < 2) return;
+      try {
+        const miniW = Math.max(1, Math.round(w / blockSize));
+        const miniH = Math.max(1, Math.round(h / blockSize));
+        const mini = document.createElement('canvas');
+        mini.width = miniW;
+        mini.height = miniH;
+        const mCtx = mini.getContext('2d');
+        mCtx.drawImage(sourceCanvas, x, y, w, h, 0, 0, miniW, miniH);
+
+        targetCtx.save();
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.drawImage(mini, 0, 0, miniW, miniH, x, y, w, h);
+        targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+        targetCtx.lineWidth = 1;
+        targetCtx.strokeRect(x, y, w, h);
+        targetCtx.restore();
+      } catch (_) {}
+    }
+
+    function renderAnnotation(c, ann) {
+      if (!ann) return;
+      if (ann.type === 'arrow') {
+        drawArrow(c, ann.x1, ann.y1, ann.x2, ann.y2, ann.color, 3);
+      } else if (ann.type === 'rect') {
+        drawRect(c, ann.x1, ann.y1, ann.x2, ann.y2, ann.color, 3);
+      } else if (ann.type === 'pen') {
+        drawPen(c, ann.points, ann.color, 3);
+      } else if (ann.type === 'blur') {
+        const bx = Math.min(ann.x1, ann.x2);
+        const by = Math.min(ann.y1, ann.y2);
+        const bw = Math.abs(ann.x2 - ann.x1);
+        const bh = Math.abs(ann.y2 - ann.y1);
+        renderMosaicOnScreen(c, bx, by, bw, bh, 10);
+      }
+    }
 
     // Web Audio futuristic confirmation chime
     function playSuccessChime() {
@@ -913,6 +1200,7 @@
     function cancelSnip() {
       try {
         if (toastCountdownInterval) clearInterval(toastCountdownInterval);
+        if (annotBar) annotBar.style.display = 'none';
         window.electronSnip?.cancel();
       } catch (_) {}
     }
@@ -1225,6 +1513,14 @@
             ctx.fillRect(x + w - handleSize/2, y - handleSize/2, handleSize, handleSize);
             ctx.fillRect(x - handleSize/2, y + h - handleSize/2, handleSize, handleSize);
             ctx.fillRect(x + w - handleSize/2, y + h - handleSize/2, handleSize, handleSize);
+
+            // 5. Render annotations inside selection
+            for (const ann of annotations) {
+              renderAnnotation(ctx, ann);
+            }
+            if (activeAnnotation) {
+              renderAnnotation(ctx, activeAnnotation);
+            }
           }
         } else {
           // If no selection yet, subtle tint to show snipping mode is active
@@ -1254,12 +1550,29 @@
       }
 
       if (videoPreviewModal?.style.display === 'flex' || successToast?.classList.contains('show')) return;
-      if (e.target.closest('#actions-bar') || e.target.closest('#snip-success-toast') || e.target.closest('#hint-banner') || e.target.closest('#video-preview-modal') || e.target.closest('#recording-bar')) return;
+      if (e.target.closest('#actions-bar') || e.target.closest('#annot-bar') || e.target.closest('#snip-success-toast') || e.target.closest('#hint-banner') || e.target.closest('#video-preview-modal') || e.target.closest('#recording-bar')) return;
 
+      if (hasSelection && currentTool !== 'select') {
+        const { x, y, w, h } = getSelectionRect();
+        const inside = e.clientX >= x && e.clientX <= x + w && e.clientY >= y && e.clientY <= y + h;
+        if (inside) {
+          isAnnotating = true;
+          if (currentTool === 'pen') {
+            activeAnnotation = { type: 'pen', color: currentColor, points: [{ x: e.clientX, y: e.clientY }] };
+          } else {
+            activeAnnotation = { type: currentTool, color: currentColor, x1: e.clientX, y1: e.clientY, x2: e.clientX, y2: e.clientY };
+          }
+          return;
+        }
+      }
+
+      annotations = [];
+      activeAnnotation = null;
       isDragging = true;
       hasSelection = false;
       document.body.classList.remove('selection-active');
       document.body.classList.add('aiming');
+      updateCursor();
       loupeContainer.style.display = 'none';
 
       startX = e.clientX;
@@ -1268,6 +1581,7 @@
       endY = e.clientY;
 
       if (actionsBar) actionsBar.style.display = 'none';
+      if (annotBar) annotBar.style.display = 'none';
       if (dimsBadge) dimsBadge.style.display = 'none';
       if (hintBanner) hintBanner.style.opacity = '0';
       draw();
@@ -1276,6 +1590,17 @@
     window.addEventListener('pointermove', (e) => {
       if (videoPreviewModal?.style.display === 'flex' || successToast?.classList.contains('show')) {
         loupeContainer.style.display = 'none';
+        return;
+      }
+
+      if (isAnnotating && activeAnnotation) {
+        if (activeAnnotation.type === 'pen') {
+          activeAnnotation.points.push({ x: e.clientX, y: e.clientY });
+        } else {
+          activeAnnotation.x2 = e.clientX;
+          activeAnnotation.y2 = e.clientY;
+        }
+        draw();
         return;
       }
 
@@ -1309,7 +1634,7 @@
 
       // Aiming mode:
       if (!hasSelection) {
-        if (e.target.closest('#actions-bar') || e.target.closest('#snip-success-toast') || e.target.closest('#hint-banner') || e.target.closest('#video-preview-modal')) {
+        if (e.target.closest('#actions-bar') || e.target.closest('#annot-bar') || e.target.closest('#snip-success-toast') || e.target.closest('#hint-banner') || e.target.closest('#video-preview-modal')) {
           loupeContainer.style.display = 'none';
         } else {
           updateLoupe(e.clientX, e.clientY);
@@ -1318,6 +1643,24 @@
     });
 
     window.addEventListener('pointerup', () => {
+      if (isAnnotating) {
+        isAnnotating = false;
+        if (activeAnnotation) {
+          if (activeAnnotation.type === 'pen' && activeAnnotation.points.length > 1) {
+            annotations.push(activeAnnotation);
+          } else if (activeAnnotation.type !== 'pen') {
+            const bw = Math.abs(activeAnnotation.x2 - activeAnnotation.x1);
+            const bh = Math.abs(activeAnnotation.y2 - activeAnnotation.y1);
+            if (bw > 3 || bh > 3) {
+              annotations.push(activeAnnotation);
+            }
+          }
+          activeAnnotation = null;
+          draw();
+        }
+        return;
+      }
+
       if (!isDragging) return;
       isDragging = false;
 
@@ -1327,12 +1670,13 @@
         loupeContainer.style.display = 'none';
         document.body.classList.remove('aiming');
         document.body.classList.add('selection-active');
+        updateCursor();
 
         draw();
 
         if (actionsBar) {
           actionsBar.style.display = 'flex';
-          const barW = actionsBar.offsetWidth || 500;
+          const barW = actionsBar.offsetWidth || 560;
           let bx = x + w / 2 - barW / 2;
           let by = y + h + 12;
 
@@ -1347,11 +1691,29 @@
           actionsBar.style.left = `${Math.round(bx)}px`;
           actionsBar.style.top = `${Math.round(by)}px`;
         }
+
+        if (annotBar) {
+          annotBar.style.display = 'flex';
+          const annotW = annotBar.offsetWidth || 340;
+          let ax = x + w / 2 - annotW / 2;
+          let ay = y - 48;
+
+          if (ax < 10) ax = 10;
+          if (ax + annotW > window.innerWidth - 10) ax = window.innerWidth - annotW - 10;
+          if (ay < 10) {
+            ay = Math.max(10, y + 8);
+          }
+
+          annotBar.style.left = `${Math.round(ax)}px`;
+          annotBar.style.top = `${Math.round(ay)}px`;
+        }
       } else {
         hasSelection = false;
         document.body.classList.remove('selection-active');
         document.body.classList.add('aiming');
+        updateCursor();
         if (actionsBar) actionsBar.style.display = 'none';
+        if (annotBar) annotBar.style.display = 'none';
         if (dimsBadge) dimsBadge.style.display = 'none';
         if (hintBanner) hintBanner.style.opacity = '1';
         draw();
@@ -1384,6 +1746,7 @@
       recordedChunks = [];
 
       if (actionsBar) actionsBar.style.display = 'none';
+      if (annotBar) annotBar.style.display = 'none';
       if (dimsBadge) dimsBadge.style.display = 'none';
 
       const { x, y, w, h } = getSelectionRect();
@@ -1733,39 +2096,75 @@
         const { x, y, w, h } = getSelectionRect();
         if (w < 4 || h < 4) return null;
 
+        let off, oCtx, sw, sh;
         if (screenImg && screenImg.complete && screenImg.naturalWidth > 0) {
           const scaleX = screenImg.naturalWidth / window.innerWidth;
           const scaleY = screenImg.naturalHeight / window.innerHeight;
 
           const sx = Math.round(x * scaleX);
           const sy = Math.round(y * scaleY);
-          const sw = Math.round(w * scaleX);
-          const sh = Math.round(h * scaleY);
+          sw = Math.round(w * scaleX);
+          sh = Math.round(h * scaleY);
 
-          const off = document.createElement('canvas');
+          off = document.createElement('canvas');
           off.width = sw;
           off.height = sh;
-          const oCtx = off.getContext('2d');
+          oCtx = off.getContext('2d');
           oCtx.drawImage(screenImg, sx, sy, sw, sh, 0, 0, sw, sh);
-
-          const dataUrl = off.toDataURL('image/png');
-          return { dataUrl, width: sw, height: sh };
         } else {
           // Fallback directly from primary canvas buffer
-          const sw = Math.round(w * dpr);
-          const sh = Math.round(h * dpr);
+          sw = Math.round(w * dpr);
+          sh = Math.round(h * dpr);
           const sx = Math.round(x * dpr);
           const sy = Math.round(y * dpr);
 
-          const off = document.createElement('canvas');
+          off = document.createElement('canvas');
           off.width = sw;
           off.height = sh;
-          const oCtx = off.getContext('2d');
+          oCtx = off.getContext('2d');
           oCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-          const dataUrl = off.toDataURL('image/png');
-          return { dataUrl, width: sw, height: sh };
         }
+
+        // Bake annotations if any exist
+        if (annotations.length > 0) {
+          const scX = sw / w;
+          const scY = sh / h;
+
+          for (const ann of annotations) {
+            if (ann.type === 'arrow') {
+              const ax1 = (ann.x1 - x) * scX;
+              const ay1 = (ann.y1 - y) * scY;
+              const ax2 = (ann.x2 - x) * scX;
+              const ay2 = (ann.y2 - y) * scY;
+              drawArrow(oCtx, ax1, ay1, ax2, ay2, ann.color, 3 * scX);
+            } else if (ann.type === 'rect') {
+              const rx1 = (ann.x1 - x) * scX;
+              const ry1 = (ann.y1 - y) * scY;
+              const rx2 = (ann.x2 - x) * scX;
+              const ry2 = (ann.y2 - y) * scY;
+              drawRect(oCtx, rx1, ry1, rx2, ry2, ann.color, 3 * scX);
+            } else if (ann.type === 'pen') {
+              const pts = ann.points.map(p => ({
+                x: (p.x - x) * scX,
+                y: (p.y - y) * scY
+              }));
+              drawPen(oCtx, pts, ann.color, 3 * scX);
+            } else if (ann.type === 'blur') {
+              const bx = Math.min(ann.x1, ann.x2);
+              const by = Math.min(ann.y1, ann.y2);
+              const bw = Math.abs(ann.x2 - ann.x1);
+              const bh = Math.abs(ann.y2 - ann.y1);
+              const dbx = (bx - x) * scX;
+              const dby = (by - y) * scY;
+              const dbw = bw * scX;
+              const dbh = bh * scY;
+              drawMosaicOnExport(oCtx, off, dbx, dby, dbw, dbh, Math.max(8, 10 * scX));
+            }
+          }
+        }
+
+        const dataUrl = off.toDataURL('image/png');
+        return { dataUrl, width: sw, height: sh };
       } catch (e) {
         console.error('Crop error:', e);
         return null;
@@ -1929,8 +2328,7 @@
         const res = await window.electronSnip?.upload(result);
         if (res && res.success) {
           if (btnUpload) {
-            btnUpload.innerHTML = '<span>✓ Link Kopyalandı!</span>';
-            btnUpload.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+            btnUpload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Link Kopyalandı!</span>';
           }
           showUploadSuccessToast(res.url, false);
         } else {
@@ -1938,14 +2336,14 @@
           alert('Görsel Yükleme Başarısız: ' + errMsg);
           if (btnUpload) {
             btnUpload.disabled = false;
-            btnUpload.innerHTML = '<span>☁️ Tekrar Dene</span>';
+            btnUpload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 13 12 7 9 10"/><polyline points="12 7 15 10"/></svg><span>Hızlı Yükle</span>';
           }
         }
       } catch (err) {
         alert('Görsel Yükleme Hatası: ' + err.message);
         if (btnUpload) {
           btnUpload.disabled = false;
-          btnUpload.innerHTML = '<span>☁️ Tekrar Dene</span>';
+          btnUpload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 13 12 7 9 10"/><polyline points="12 7 15 10"/></svg><span>Hızlı Yükle</span>';
         }
       }
     }
@@ -2014,23 +2412,20 @@
         if (res && res.success && res.filePath) {
           try { window.electronSnip?.copy(result); } catch (_) {}
           if (btnSaveAs) {
-            btnSaveAs.innerHTML = '<span>✓ Kaydedildi!</span>';
-            btnSaveAs.style.background = 'linear-gradient(135deg, #059669, #047857)';
+            btnSaveAs.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Kaydedildi!</span>';
           }
           showSavedSuccessToast(res.filePath, false);
         } else {
           if (btnSaveAs) {
             btnSaveAs.disabled = false;
-            btnSaveAs.innerHTML = '<span>📂 Farklı Kaydet</span>';
-            btnSaveAs.style.background = '';
+            btnSaveAs.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Farklı Kaydet</span>';
           }
         }
       } catch (err) {
         console.error('Save As error:', err);
         if (btnSaveAs) {
           btnSaveAs.disabled = false;
-          btnSaveAs.innerHTML = '<span>📂 Farklı Kaydet</span>';
-          btnSaveAs.style.background = '';
+          btnSaveAs.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Farklı Kaydet</span>';
         }
       }
     }
@@ -2066,23 +2461,20 @@
         if (res && res.success && res.filePath) {
           try { window.electronSnip?.copy(result); } catch (_) {}
           if (btnQuickSave) {
-            btnQuickSave.innerHTML = '<span>✓ Kaydedildi!</span>';
-            btnQuickSave.style.background = 'linear-gradient(135deg, #059669, #047857)';
+            btnQuickSave.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Kaydedildi!</span>';
           }
           showSavedSuccessToast(res.filePath, false);
         } else {
           if (btnQuickSave) {
             btnQuickSave.disabled = false;
-            btnQuickSave.innerHTML = '<span>💾 Kaydet</span>';
-            btnQuickSave.style.background = '';
+            btnQuickSave.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Kaydet</span>';
           }
         }
       } catch (err) {
         console.error('Quick Save error:', err);
         if (btnQuickSave) {
           btnQuickSave.disabled = false;
-          btnQuickSave.innerHTML = '<span>💾 Kaydet</span>';
-          btnQuickSave.style.background = '';
+          btnQuickSave.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Kaydet</span>';
         }
       }
     }
@@ -2096,8 +2488,74 @@
     btnUpload?.addEventListener('click', uploadSnip);
     btnCancel?.addEventListener('click', cancelSnip);
 
+    // OCR: Instant screen text extraction & copy (PowerToys style)
+    btnOcr?.addEventListener('click', async () => {
+      const result = cropAndExport();
+      if (!result || !result.dataUrl) return;
+
+      btnOcr.disabled = true;
+      const originalHtml = btnOcr.innerHTML;
+      btnOcr.innerHTML = '<span class="snip-spinner"></span><span>Okunuyor...</span>';
+
+      try {
+        const res = await window.electronSnip?.extractText?.(result.dataUrl);
+        if (res && res.success && res.text) {
+          playSuccessChime();
+          btnOcr.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Metin Kopyalandı!</span>';
+          setTimeout(() => {
+            cancelSnip();
+          }, 900);
+        } else {
+          btnOcr.innerHTML = '<span>Metin bulunamadı</span>';
+          setTimeout(() => {
+            btnOcr.disabled = false;
+            btnOcr.innerHTML = originalHtml;
+          }, 1800);
+        }
+      } catch (err) {
+        console.error('OCR Error:', err);
+        btnOcr.innerHTML = '<span>OCR Hatası</span>';
+        setTimeout(() => {
+          btnOcr.disabled = false;
+          btnOcr.innerHTML = originalHtml;
+        }, 1800);
+      }
+    });
+
+    // Fast GIF recording export
+    btnVideoGif?.addEventListener('click', async () => {
+      if (!currentVideoBlob) return;
+      btnVideoGif.disabled = true;
+      const origHtml = btnVideoGif.innerHTML;
+      btnVideoGif.innerHTML = '<span class="snip-spinner"></span><span>GIF Yapılıyor...</span>';
+
+      const defaultName = `vuno_animasyon_${Date.now()}.gif`;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const res = await window.electronSnip?.saveGif?.({
+            dataUrl: reader.result,
+            defaultName
+          });
+          if (res && res.success && res.filePath) {
+            btnVideoGif.innerHTML = '<span>✓ GIF Kaydedildi!</span>';
+            showSavedSuccessToast(res.filePath, true);
+          } else {
+            btnVideoGif.disabled = false;
+            btnVideoGif.innerHTML = origHtml;
+            if (res && res.error) alert('GIF Dönüştürme Hatası: ' + res.error);
+          }
+        } catch (err) {
+          btnVideoGif.disabled = false;
+          btnVideoGif.innerHTML = origHtml;
+          alert('GIF Hatası: ' + (err?.message || err));
+        }
+      };
+      reader.readAsDataURL(currentVideoBlob);
+    });
+
     window.addEventListener('dblclick', (e) => {
-      if (hasSelection && !e.target.closest('#actions-bar') && !e.target.closest('#snip-success-toast')) {
+      if (hasSelection && !e.target.closest('#actions-bar') && !e.target.closest('#annot-bar') && !e.target.closest('#snip-success-toast')) {
         confirmSnip();
       }
     });
@@ -2108,9 +2566,13 @@
           closeSuccessToastAndExit();
         } else if (hasSelection) {
           hasSelection = false;
+          annotations = [];
+          activeAnnotation = null;
           document.body.classList.remove('selection-active');
           document.body.classList.add('aiming');
+          updateCursor();
           if (actionsBar) actionsBar.style.display = 'none';
+          if (annotBar) annotBar.style.display = 'none';
           if (dimsBadge) dimsBadge.style.display = 'none';
           if (hintBanner) hintBanner.style.opacity = '1';
           loupeContainer.style.display = 'block';
@@ -2123,6 +2585,12 @@
           closeSuccessToastAndExit();
         } else if (hasSelection) {
           confirmSnip();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        if (annotations.length > 0) {
+          e.preventDefault();
+          annotations.pop();
+          draw();
         }
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
         copyOnly();

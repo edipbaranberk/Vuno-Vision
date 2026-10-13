@@ -69,6 +69,13 @@ export class CanvasViewport {
     this.onCanvasClickCallbacks = new Set();
     this.onCanvasDblClickCallbacks = new Set();
 
+    // Animated Media Playback State (GIF / WebP / APNG)
+    this.animTimer = null;
+    this.currentFrameIndex = 0;
+    this.isAnimPlaying = true;
+    this.animSpeed = 1.0;
+    this.onFrameChangeCallbacks = new Set();
+
     this.initEvents();
     this.resize();
   }
@@ -324,6 +331,10 @@ export class CanvasViewport {
       this.isTransitioning = false;
     }
 
+    this.stopAnimation();
+    this.currentFrameIndex = 0;
+    this.isAnimPlaying = true;
+
     this.image = newImage;
 
     if (this.image) {
@@ -332,6 +343,10 @@ export class CanvasViewport {
         this.fitToWindow(true);
       } else {
         this.requestRender();
+      }
+
+      if (this.image.frames && this.image.frames.length > 1) {
+        this.startAnimation();
       }
     } else {
       this.requestRender();
@@ -582,12 +597,109 @@ export class CanvasViewport {
     const CX = cropX + cropW / 2;
     const CY = cropY + cropH / 2;
 
-    ctx.drawImage(image.bitmap, -CX, -CY);
+    const activeBmp = (image.frames && image.frames.length > 1 && image.frames[this.currentFrameIndex])
+      ? image.frames[this.currentFrameIndex].bitmap
+      : image.bitmap;
+
+    ctx.drawImage(activeBmp, -CX, -CY);
     ctx.restore();
 
     // If still transitioning, keep rAF running
     if (this.isTransitioning && !this.isAnimating) {
       this.rafId = requestAnimationFrame(() => this.render());
+    }
+  }
+
+  /**
+   * Start frame playback loop for animated media
+   */
+  startAnimation() {
+    this.stopAnimation();
+    if (!this.image || !this.image.frames || this.image.frames.length <= 1) return;
+    this.isAnimPlaying = true;
+
+    const scheduleNextFrame = () => {
+      if (!this.isAnimPlaying || !this.image || !this.image.frames) return;
+      const currentFrame = this.image.frames[this.currentFrameIndex];
+      const duration = (currentFrame?.duration || 100) / this.animSpeed;
+
+      this.animTimer = setTimeout(() => {
+        if (!this.isAnimPlaying || !this.image || !this.image.frames) return;
+        this.currentFrameIndex = (this.currentFrameIndex + 1) % this.image.frames.length;
+        this.requestRender();
+        this.notifyFrameChange();
+        scheduleNextFrame();
+      }, Math.max(16, duration));
+    };
+
+    scheduleNextFrame();
+  }
+
+  stopAnimation() {
+    if (this.animTimer) {
+      clearTimeout(this.animTimer);
+      this.animTimer = null;
+    }
+  }
+
+  pauseAnimation() {
+    this.isAnimPlaying = false;
+    this.stopAnimation();
+  }
+
+  resumeAnimation() {
+    if (this.image && this.image.frames && this.image.frames.length > 1) {
+      this.isAnimPlaying = true;
+      this.startAnimation();
+    }
+  }
+
+  toggleAnimation() {
+    if (this.isAnimPlaying) {
+      this.pauseAnimation();
+    } else {
+      this.resumeAnimation();
+    }
+    return this.isAnimPlaying;
+  }
+
+  stepFrame(delta) {
+    if (!this.image || !this.image.frames || this.image.frames.length <= 1) return;
+    this.pauseAnimation();
+    const len = this.image.frames.length;
+    this.currentFrameIndex = (this.currentFrameIndex + delta + len) % len;
+    this.requestRender();
+    this.notifyFrameChange();
+  }
+
+  setFrame(index) {
+    if (!this.image || !this.image.frames || this.image.frames.length <= 1) return;
+    this.currentFrameIndex = Math.max(0, Math.min(index, this.image.frames.length - 1));
+    this.requestRender();
+    this.notifyFrameChange();
+  }
+
+  setPlaybackSpeed(speed) {
+    this.animSpeed = Math.max(0.1, speed || 1.0);
+    if (this.isAnimPlaying) {
+      this.startAnimation();
+    }
+  }
+
+  onFrameChange(callback) {
+    if (typeof callback === 'function') {
+      this.onFrameChangeCallbacks.add(callback);
+    }
+  }
+
+  notifyFrameChange() {
+    if (!this.image || !this.image.frames) return;
+    for (const cb of this.onFrameChangeCallbacks) {
+      cb({
+        current: this.currentFrameIndex + 1,
+        total: this.image.frames.length,
+        isPlaying: this.isAnimPlaying,
+      });
     }
   }
 

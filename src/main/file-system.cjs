@@ -6,6 +6,7 @@ const SUPPORTED_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',
   '.png',
+  '.gif',
   '.webp',
   '.avif',
   '.bmp',
@@ -13,6 +14,8 @@ const SUPPORTED_EXTENSIONS = new Set([
   '.svg',
   '.heic',
   '.heif',
+  '.tif',
+  '.tiff',
   // Camera RAW Formats
   '.arw',
   '.srf',
@@ -57,7 +60,7 @@ async function inspectFile(targetPath) {
   const ext = path.extname(resolvedPath).toLowerCase();
 
   if (!isSupportedExtension(ext)) {
-    throw new Error(`Desteklenmeyen dosya formatı: "${ext || 'Uzantısız'}". V1 desteklenen formatlar: JPG, PNG, WEBP, AVIF, HEIC, BMP, ICO, SVG.`);
+    throw new Error(`Desteklenmeyen dosya formatı: "${ext || 'Uzantısız'}". Desteklenen formatlar: JPG, PNG, GIF, WEBP, AVIF, HEIC, BMP, ICO, SVG, TIFF, Camera RAW.`);
   }
 
   let stats;

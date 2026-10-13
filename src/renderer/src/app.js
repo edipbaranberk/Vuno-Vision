@@ -412,10 +412,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       offscreen.width = EW;
       offscreen.height = EH;
       const oCtx = offscreen.getContext('2d');
-      oCtx.drawImage(viewport.image.bitmap, 0, 0, EW, EH);
+      const activeBmp = (viewport.image.frames && viewport.image.frames[viewport.currentFrameIndex])
+        ? viewport.image.frames[viewport.currentFrameIndex].bitmap
+        : viewport.image.bitmap;
+      oCtx.drawImage(activeBmp, 0, 0, EW, EH);
       const dataUrl = offscreen.toDataURL('image/png');
       const base64Data = dataUrl.split(',')[1];
-      const defaultName = (viewport.image.name || 'animasyon').replace(/\.[^/.]+$/, '') + '_kare.png';
+      const frameNum = (viewport.currentFrameIndex || 0) + 1;
+      const defaultName = (galleryState?.current?.name || 'animasyon').replace(/\.[^/.]+$/, '') + `_kare_${frameNum}.png`;
       const saveRes = await api.showSaveDialog({
         title: 'Animasyon Karesini Kaydet',
         defaultPath: defaultName,
@@ -1025,7 +1029,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       livePhoto.check(targetPath);
 
       // Check Animated format player (GIF/WebP/APNG)
-      animatedPlayer.check(imageData.format || targetPath.split('.').pop());
+      animatedPlayer.check(imageData.format || targetPath.split('.').pop(), imageData);
 
       // If slideshow is running, update active slide
       if (slideshow.isOpen) {

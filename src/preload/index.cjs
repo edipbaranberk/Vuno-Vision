@@ -46,6 +46,17 @@ contextBridge.exposeInMainWorld('vunoAPI', {
   showSaveDialog: (options) => ipcRenderer.invoke('export:showSaveDialog', options),
   saveExportedFile: (params) => ipcRenderer.invoke('export:saveFile', params),
   showItemInFolder: (targetPath) => ipcRenderer.invoke('export:showInFolder', targetPath),
+
+  // Update Operations
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadAndInstallUpdate: () => ipcRenderer.invoke('update:downloadAndInstall'),
+  onUpdateProgress: (callback) => {
+    if (typeof callback === 'function') {
+      const listener = (_event, data) => callback(data);
+      ipcRenderer.on('update:progress', listener);
+      return () => ipcRenderer.removeListener('update:progress', listener);
+    }
+  },
   selectExportFolder: (defaultPath) => ipcRenderer.invoke('batch:selectFolder', defaultPath),
   selectBatchFiles: () => ipcRenderer.invoke('batch:selectFiles'),
   getDefaultSnipFolder: () => ipcRenderer.invoke('system:getDefaultSnipFolder'),
@@ -60,8 +71,9 @@ contextBridge.exposeInMainWorld('vunoAPI', {
   // Live Text / OCR Operations
   recognizeText: (params) => ipcRenderer.invoke('ocr:recognize', params),
 
-  // System Diagnostics
+  // System Diagnostics & External Links
   getSystemInfo: () => ipcRenderer.invoke('system:getInfo'),
+  openExternal: (url) => ipcRenderer.invoke('system:openExternal', url),
 
   // Windows Integration, Screen Snipping, Clipboard, and Live Photos
   captureScreen: () => ipcRenderer.invoke('screen:capture'),
@@ -71,6 +83,8 @@ contextBridge.exposeInMainWorld('vunoAPI', {
   unregisterContextMenu: () => ipcRenderer.invoke('win:unregisterContextMenu'),
   isContextMenuRegistered: () => ipcRenderer.invoke('win:isContextMenuRegistered'),
   registerDefaultViewer: () => ipcRenderer.invoke('win:registerDefaultViewer'),
+  getStartup: () => ipcRenderer.invoke('win:getStartup'),
+  setStartup: (enabled) => ipcRenderer.invoke('win:setStartup', enabled),
   checkLivePhoto: (imagePath) => ipcRenderer.invoke('livePhoto:check', imagePath),
   uploadImage: (dataUrl, filename) => ipcRenderer.invoke('image:upload', dataUrl, filename),
   pinImage: (data) => ipcRenderer.invoke('pin:create', data),

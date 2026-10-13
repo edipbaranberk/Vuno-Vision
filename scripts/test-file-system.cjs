@@ -13,6 +13,8 @@ async function runTests() {
   assert.strictEqual(isSupportedExtension('.PNG'), true);
   assert.strictEqual(isSupportedExtension('.Heic'), true);
   assert.strictEqual(isSupportedExtension('.avif'), true);
+  assert.strictEqual(isSupportedExtension('.gif'), true);
+  assert.strictEqual(isSupportedExtension('.GIF'), true);
   assert.strictEqual(isSupportedExtension('.txt'), false);
   assert.strictEqual(isSupportedExtension(''), false);
   console.log('  ✓ Extension tests passed.');

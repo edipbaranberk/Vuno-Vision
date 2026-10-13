@@ -104,6 +104,10 @@ Derlenen çıktılar `release/` klasörüne aktarılacaktır.
 
 ---
 
-## 📄 Lisans
+## 📄 Lisans & Kullanım Koşulları
 
-Bu proje MIT lisansı ile lisanslanmıştır.
+Vuno Vision, tescilli (kapalı kaynak) ve son kullanıcılar için tamamen **Ücretsiz (Freeware)** bir masaüstü yazılımıdır. 
+Yazılımın kaynak kodları, tasarımı ve fikri mülkiyet hakları münhasıran Vunera'ya aittir.
+
+Detaylı kullanım koşulları, garanti reddi ve sorumluluk sınırlamaları için [`LICENSE`](LICENSE) ve üçüncü taraf kütüphanelerin lisans bildirimleri için [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) dosyalarına göz atabilirsiniz.
+

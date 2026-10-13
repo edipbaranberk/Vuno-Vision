@@ -102,11 +102,18 @@ export class AnimatedPlayer {
     this.btnClose?.addEventListener('click', () => this.close());
 
     this.btnPlay?.addEventListener('click', () => {
-      this.isPlaying = !this.isPlaying;
-      if (this.iconPlay && this.iconPause) {
-        this.iconPlay.style.display = this.isPlaying ? 'none' : 'block';
-        this.iconPause.style.display = this.isPlaying ? 'block' : 'none';
-      }
+      const isPlaying = this.viewport?.toggleAnimation?.();
+      this.setPlayingState(!!isPlaying);
+    });
+
+    this.btnPrev?.addEventListener('click', () => {
+      this.viewport?.stepFrame?.(-1);
+      this.setPlayingState(false);
+    });
+
+    this.btnNext?.addEventListener('click', () => {
+      this.viewport?.stepFrame?.(1);
+      this.setPlayingState(false);
     });
 
     this.speedPills.forEach(pill => {
@@ -114,6 +121,7 @@ export class AnimatedPlayer {
         this.speedPills.forEach(p => p.classList.remove('active'));
         pill.classList.add('active');
         this.speed = parseFloat(pill.dataset.speed) || 1.0;
+        this.viewport?.setPlaybackSpeed?.(this.speed);
       });
     });
 
@@ -122,24 +130,48 @@ export class AnimatedPlayer {
         this.onSaveFrame();
       }
     });
+
+    // Listen to real-time frame changes from viewport
+    this.viewport?.onFrameChange?.(({ current, total, isPlaying }) => {
+      this.updateCounter(current, total);
+      this.setPlayingState(isPlaying);
+    });
   }
 
-  check(format) {
+  setPlayingState(isPlaying) {
+    this.isPlaying = isPlaying;
+    if (this.iconPlay && this.iconPause) {
+      this.iconPlay.style.display = isPlaying ? 'none' : 'block';
+      this.iconPause.style.display = isPlaying ? 'block' : 'none';
+    }
+  }
+
+  updateCounter(current, total) {
+    if (this.counter) {
+      this.counter.textContent = `${current} / ${total} Kare`;
+    }
+  }
+
+  check(format, imageData) {
     const fmt = (format || '').toLowerCase();
-    if (fmt === 'gif' || fmt === 'webp' || fmt === 'apng') {
-      this.open();
+    const isAnim = imageData?.isAnimated || (fmt === 'gif' || fmt === 'webp' || fmt === 'apng');
+    if (isAnim && imageData?.frames && imageData.frames.length > 1) {
+      this.open(imageData.frames.length);
     } else {
       this.close();
     }
   }
 
-  open() {
+  open(totalFrames = 1) {
     this.isOpen = true;
+    this.setPlayingState(true);
+    this.updateCounter(1, totalFrames);
     if (this.toolbar) this.toolbar.style.display = 'flex';
   }
 
   close() {
     this.isOpen = false;
+    this.viewport?.pauseAnimation?.();
     if (this.toolbar) this.toolbar.style.display = 'none';
   }
 }

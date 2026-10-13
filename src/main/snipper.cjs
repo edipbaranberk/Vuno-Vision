@@ -7,7 +7,10 @@
 const { BrowserWindow, ipcMain, screen, desktopCapturer, clipboard, nativeImage, shell, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const { exec } = require('child_process');
 const { uploadImage } = require('./uploader.cjs');
+const { handleRecognizeText } = require('./ocr-backend.cjs');
 
 let snipWindow = null;
 
@@ -174,6 +177,8 @@ async function launchSnipper(mainWindow) {
     ipcMain.removeAllListeners('snip:previewMode');
     ipcMain.removeHandler('snip:upload');
     ipcMain.removeHandler('snip:saveVideo');
+    ipcMain.removeHandler('snip:saveGif');
+    ipcMain.removeHandler('snip:extractText');
     ipcMain.removeHandler('snip:saveImageAs');
     ipcMain.removeHandler('snip:quickSave');
     ipcMain.removeHandler('snip:showItemInFolder');
@@ -278,6 +283,73 @@ async function launchSnipper(mainWindow) {
       return { success: true, filePath };
     } catch (err) {
       console.error('saveVideo error:', err);
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('snip:saveGif', async (_event, params) => {
+    try {
+      const { dialog } = require('electron');
+      const defaultName = params?.defaultName || `vuno_kayit_${Date.now()}.gif`;
+
+      const { canceled, filePath } = await dialog.showSaveDialog({
+        title: 'Animasyonlu GIF Olarak Kaydet',
+        defaultPath: defaultName,
+        filters: [
+          { name: 'Animasyonlu GIF (*.gif)', extensions: ['gif'] },
+          { name: 'Tüm Dosyalar', extensions: ['*'] }
+        ]
+      });
+
+      if (canceled || !filePath) return { success: false, canceled: true };
+
+      const dataUrl = params?.dataUrl || '';
+      const b64Idx = dataUrl.indexOf(';base64,');
+      const base64Data = b64Idx !== -1 
+        ? dataUrl.slice(b64Idx + 8) 
+        : dataUrl.replace(/^data:[^,]*,/, '');
+      const buffer = Buffer.from(base64Data, 'base64');
+
+      const tempWebm = path.join(os.tmpdir(), `vuno_temp_${Date.now()}_${Math.random().toString(36).slice(2)}.webm`);
+      await fs.promises.writeFile(tempWebm, buffer);
+
+      return new Promise((resolve) => {
+        const cmd = `ffmpeg -y -i "${tempWebm}" -vf "fps=14,scale=min(iw\\,720):-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3" "${filePath}"`;
+        exec(cmd, { encoding: 'utf8', timeout: 35000 }, async (err) => {
+          try {
+            if (fs.existsSync(tempWebm)) await fs.promises.unlink(tempWebm);
+          } catch (_) {}
+
+          if (err) {
+            console.error('[Snip GIF Error]', err);
+            resolve({ success: false, error: err.message });
+          } else {
+            resolve({ success: true, filePath });
+          }
+        });
+      });
+    } catch (err) {
+      console.error('saveGif error:', err);
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('snip:extractText', async (_event, dataUrl) => {
+    if (!dataUrl) return { success: false, error: 'Görsel verisi yok' };
+    try {
+      const b64Idx = dataUrl.indexOf(';base64,');
+      const base64Data = b64Idx !== -1 
+        ? dataUrl.slice(b64Idx + 8) 
+        : dataUrl.replace(/^data:[^,]*,/, '');
+      const buffer = Buffer.from(base64Data, 'base64');
+      const res = await handleRecognizeText({ buffer });
+      const text = (res?.text || '').trim();
+      if (text) {
+        try { clipboard.writeText(text); } catch (_) {}
+      }
+      return { success: true, text, lineCount: res?.lineCount || 0 };
+    } catch (err) {
+      console.error('[Snip OCR Error]', err);
       return { success: false, error: err.message };
     }
   });
@@ -387,9 +459,7 @@ async function launchSnipper(mainWindow) {
 
   ipcMain.once('snip:completeSave', (_event, filePath) => {
     cleanup();
-    if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
+    if (mainWindow && !mainWindow.isDestroyed()) {
       if (filePath) {
         mainWindow.webContents.send('snip:saved', filePath);
       }
@@ -398,9 +468,7 @@ async function launchSnipper(mainWindow) {
 
   ipcMain.once('snip:finishUpload', (_event, url) => {
     cleanup();
-    if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
+    if (mainWindow && !mainWindow.isDestroyed()) {
       if (url) {
         mainWindow.webContents.send('snip:uploaded', url);
       }
@@ -460,9 +528,8 @@ async function launchSnipper(mainWindow) {
       } catch (_) {}
     }
 
-    if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
+    // Do NOT show or focus mainWindow when user copies; keep it closed / hidden
+    if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('snip:copied');
     }
   });

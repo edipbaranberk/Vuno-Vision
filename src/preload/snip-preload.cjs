@@ -58,6 +58,12 @@ contextBridge.exposeInMainWorld('electronSnip', {
   copyText: (text) => {
     ipcRenderer.send('snip:copyText', text);
   },
+  extractText: (dataUrl) => {
+    return ipcRenderer.invoke('snip:extractText', dataUrl);
+  },
+  saveGif: (params) => {
+    return ipcRenderer.invoke('snip:saveGif', params);
+  },
   cancel: () => {
     ipcRenderer.send('snip:cancel');
   }

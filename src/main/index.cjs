@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeImage, globalShortcut, shell, Tray, Menu } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -29,6 +29,7 @@ const {
 const { launchSnipper } = require('./snipper.cjs');
 const { uploadImage } = require('./uploader.cjs');
 const { createPinWindow, setupPinIPC } = require('./floating-pin.cjs');
+const { setupUpdaterIPC } = require('./updater.cjs');
 
 dlog('2. Modules required successfully.');
 
@@ -51,6 +52,81 @@ if (!gotTheLock) {
   let mainWindow = null;
   let activeState = null;
   let pendingFileToOpen = parseArgv(process.argv);
+  let tray = null;
+  let isQuitting = false;
+
+  function createSystemTray() {
+    if (tray && !tray.isDestroyed()) return;
+
+    let iconPath = path.join(__dirname, '../../build/icon.ico');
+    if (!fs.existsSync(iconPath)) {
+      iconPath = path.join(process.resourcesPath, 'icon.ico');
+    }
+    if (!fs.existsSync(iconPath)) {
+      iconPath = path.join(__dirname, '../../build/icon.png');
+    }
+
+    try {
+      if (!fs.existsSync(iconPath)) return;
+      let trayIcon = nativeImage.createFromPath(iconPath);
+      if (trayIcon.isEmpty()) return;
+      trayIcon = trayIcon.resize({ width: 16, height: 16 });
+
+      tray = new Tray(trayIcon);
+      tray.setToolTip('Vuno Vision - Ekran Kesici (PrtScn / Ctrl+Shift+S)');
+
+      const contextMenu = Menu.buildFromTemplate([
+        {
+          label: '✂️ Ekranı Kes (PrtScn / Ctrl+Shift+S)',
+          click: () => {
+            launchSnipper(mainWindow);
+          }
+        },
+        {
+          label: '🖼️ Vuno Vision\'ı Aç',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              if (mainWindow.isMinimized()) mainWindow.restore();
+              mainWindow.show();
+              mainWindow.focus();
+            }
+          }
+        },
+        { type: 'separator' },
+        {
+          label: '❌ Tamamen Çıkış',
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          }
+        }
+      ]);
+
+      tray.setContextMenu(contextMenu);
+
+      tray.on('click', () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (mainWindow.isVisible()) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+          } else {
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        }
+      });
+
+      tray.on('double-click', () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (mainWindow.isMinimized()) mainWindow.restore();
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      });
+    } catch (err) {
+      dlog('Warning creating system tray: ' + err.message);
+    }
+  }
 
   /**
    * Open a file and update the active gallery state
@@ -141,10 +217,12 @@ if (!gotTheLock) {
 
     ipcMain.handle('window:close', () => {
       try {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.destroy();
+        if (!isQuitting && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.hide();
+          return;
         }
       } catch (_) {}
+      isQuitting = true;
       app.exit(0);
     });
 
@@ -175,9 +253,9 @@ if (!gotTheLock) {
         title: 'Görsel Seç',
         properties: ['openFile'],
         filters: [
-          { name: 'Tüm Desteklenen Görseller', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif', 'arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
+          { name: 'Tüm Desteklenen Görseller', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif', 'tif', 'tiff', 'arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
           { name: 'Kamera RAW Dosyaları (*.arw, *.cr2, *.cr3, *.nef, *.dng, *.raf)', extensions: ['arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
-          { name: 'Standart Görseller (*.jpg, *.png, *.webp, *.heic)', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'avif', 'bmp'] },
+          { name: 'Standart Görseller (*.jpg, *.png, *.gif, *.webp, *.heic)', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'avif', 'bmp', 'ico', 'tif', 'tiff'] },
           { name: 'Tüm Dosyalar', extensions: ['*'] }
         ],
       });
@@ -295,7 +373,7 @@ if (!gotTheLock) {
         title: 'Dönüştürülecek Görselleri Seçin',
         properties: ['openFile', 'multiSelections'],
         filters: [
-          { name: 'Tüm Desteklenen Görseller', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif', 'arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
+          { name: 'Tüm Desteklenen Görseller', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif', 'tif', 'tiff', 'arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
           { name: 'HEIC / HEIF Görseller', extensions: ['heic', 'heif'] },
           { name: 'Kamera RAW Dosyaları', extensions: ['arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
           { name: 'Tüm Dosyalar', extensions: ['*'] }
@@ -353,6 +431,19 @@ if (!gotTheLock) {
       }
     });
 
+    // External URL Launcher
+    ipcMain.handle('system:openExternal', async (_event, url) => {
+      try {
+        if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
+          await shell.openExternal(url);
+          return true;
+        }
+      } catch (e) {
+        dlog('Error opening external URL: ' + e.message);
+      }
+      return false;
+    });
+
     // Windows Integration, Screen Snipping, Clipboard & Live Photos
     ipcMain.handle('screen:capture', async () => {
       launchSnipper(mainWindow);
@@ -383,6 +474,28 @@ if (!gotTheLock) {
       return await registerDefaultViewer();
     });
 
+    ipcMain.handle('win:getStartup', () => {
+      try {
+        return app.getLoginItemSettings().openAtLogin;
+      } catch (_) {
+        return false;
+      }
+    });
+
+    ipcMain.handle('win:setStartup', (_event, enabled) => {
+      try {
+        app.setLoginItemSettings({
+          openAtLogin: Boolean(enabled),
+          path: process.execPath,
+          args: ['--hidden']
+        });
+        return app.getLoginItemSettings().openAtLogin;
+      } catch (err) {
+        dlog('Error setting startup: ' + err.message);
+        return false;
+      }
+    });
+
     ipcMain.handle('livePhoto:check', (_event, imagePath) => {
       return checkLivePhotoCompanion(imagePath);
     });
@@ -392,6 +505,7 @@ if (!gotTheLock) {
     });
 
     setupPinIPC(() => mainWindow);
+    setupUpdaterIPC(() => mainWindow);
 
     ipcMain.handle('pin:create', (_event, params) => {
       const pinWin = createPinWindow(params, mainWindow);
@@ -434,9 +548,14 @@ if (!gotTheLock) {
     });
 
     mainWindow.once('ready-to-show', async () => {
-      dlog('12. ready-to-show fired! Showing window...');
-      mainWindow.show();
-      mainWindow.focus();
+      const startHidden = process.argv.includes('--hidden') || (app.getLoginItemSettings && app.getLoginItemSettings().wasOpenedAsHidden);
+      if (!startHidden) {
+        dlog('12. ready-to-show fired! Showing window...');
+        mainWindow.show();
+        mainWindow.focus();
+      } else {
+        dlog('12. ready-to-show fired! Starting hidden in System Tray.');
+      }
       dlog('Window state: visible=' + mainWindow.isVisible() + ' minimized=' + mainWindow.isMinimized() + ' bounds=' + JSON.stringify(mainWindow.getBounds()));
 
       // If a file was passed via argv on startup, load it now
@@ -451,6 +570,7 @@ if (!gotTheLock) {
         }
         setTimeout(() => {
           console.log('SMOKE_TEST: Gracefully shutting down.');
+          isQuitting = true;
           app.quit();
         }, 1500);
       }
@@ -458,7 +578,8 @@ if (!gotTheLock) {
 
     // Safety fallback: if ready-to-show is delayed, force show after 800ms
     setTimeout(() => {
-      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+      const startHidden = process.argv.includes('--hidden') || (app.getLoginItemSettings && app.getLoginItemSettings().wasOpenedAsHidden);
+      if (!startHidden && mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
         dlog('FALLBACK: ready-to-show timed out, forcing mainWindow.show()');
         mainWindow.show();
         mainWindow.focus();
@@ -484,14 +605,21 @@ if (!gotTheLock) {
     };
 
     registerGlobalShortcuts();
+    createSystemTray();
 
-    mainWindow.on('close', () => {
-      app.exit(0);
+    mainWindow.on('close', (e) => {
+      if (!isQuitting) {
+        e.preventDefault();
+        mainWindow.hide();
+        return false;
+      }
     });
 
     mainWindow.on('closed', () => {
       mainWindow = null;
-      app.exit(0);
+      if (isQuitting) {
+        app.exit(0);
+      }
     });
   }
 
@@ -526,13 +654,23 @@ if (!gotTheLock) {
     });
   });
 
+  app.on('before-quit', () => {
+    isQuitting = true;
+  });
+
   app.on('will-quit', () => {
     try {
       globalShortcut.unregisterAll();
+      if (tray && !tray.isDestroyed()) {
+        tray.destroy();
+        tray = null;
+      }
     } catch (_) {}
   });
 
   app.on('window-all-closed', () => {
-    app.exit(0);
+    if (isQuitting) {
+      app.exit(0);
+    }
   });
 }

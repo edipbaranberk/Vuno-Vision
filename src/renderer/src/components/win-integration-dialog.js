@@ -342,6 +342,7 @@ export class WinIntegrationDialog {
     this.onToast = onToast;
     this.isOpen = false;
     this.toolbarSettings = getToolbarSettings();
+    this.pendingUpdate = false;
 
     this.renderDom();
     this.bindEvents();
@@ -413,6 +414,36 @@ export class WinIntegrationDialog {
               </div>
             </div>
 
+            <!-- Startup Integration Card -->
+            <div class="win-feature-card">
+              <div class="win-card-info">
+                <div class="win-card-title">🚀 Windows ile Otomatik Başlat (Sistem Tepsisi)</div>
+                <div class="win-card-desc">Bilgisayarınız açıldığında Vuno Vision arka planda (saat yanında) sessizce başlar. Ekran kesme kısayol tuşları (PrtScn / Ctrl+Shift+S / INS) her zaman anında hazır olur.</div>
+              </div>
+              <div class="win-card-action">
+                <button type="button" class="win-btn win-btn-secondary" id="btn-toggle-startup">
+                  <span id="txt-startup">Kontrol Ediliyor...</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Update Card -->
+            <div class="win-feature-card win-update-card">
+              <div class="win-card-info" style="width: 100%;">
+                <div class="win-card-title">🔄 Güncellemeler</div>
+                <div class="win-card-desc" id="update-status-text">Mevcut sürüm okunuyor...</div>
+                <div class="update-progress-track" id="update-progress-track" style="display: none;">
+                  <div class="update-progress-bar" id="update-progress-bar"></div>
+                </div>
+                <div class="update-notes" id="update-notes" style="display: none;"></div>
+              </div>
+              <div class="win-card-action">
+                <button type="button" class="win-btn win-btn-primary" id="btn-check-updates">
+                  <span id="txt-check-updates">Güncellemeyi Kontrol Et</span>
+                </button>
+              </div>
+            </div>
+
             <!-- Screen Snipping & Save Location Card -->
             <div class="win-feature-card win-snip-folder-card">
               <div class="win-card-info" style="width: 100%;">
@@ -458,6 +489,24 @@ export class WinIntegrationDialog {
                 </div>
               </div>
             </div>
+
+            <!-- About, License & Privacy Card -->
+            <div class="win-feature-card win-about-card">
+              <div class="win-card-info" style="width: 100%;">
+                <div class="win-card-title">📜 Hakkında, Lisans & Gizlilik</div>
+                <div class="win-card-desc">
+                  <b>Vuno Vision v1.0.2</b> • &copy; 2026 Vunera. Tüm hakları saklıdır.
+                  <br>
+                  Bu yazılım tescilli kapalı kaynak ve <b>tamamen ücretsiz (Freeware EULA)</b> olarak sunulmaktadır.
+                  Görselleriniz hiçbir harici sunucuya iletilmez, %100 yerel cihazınızda işlenir.
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+                  <button type="button" class="win-btn win-btn-secondary" id="btn-open-privacy-web">
+                    <span>🌐 Çevrimiçi Gizlilik & Lisans Sözleşmesi (EULA)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Footer -->
@@ -475,6 +524,12 @@ export class WinIntegrationDialog {
     this.btnToggleContext = this.container.querySelector('#btn-toggle-context-menu');
     this.txtContext = this.container.querySelector('#txt-context-menu');
     this.btnMakeDefault = this.container.querySelector('#btn-make-default');
+    this.btnCheckUpdates = this.container.querySelector('#btn-check-updates');
+    this.txtCheckUpdates = this.container.querySelector('#txt-check-updates');
+    this.updateStatusText = this.container.querySelector('#update-status-text');
+    this.updateProgressTrack = this.container.querySelector('#update-progress-track');
+    this.updateProgressBar = this.container.querySelector('#update-progress-bar');
+    this.updateNotes = this.container.querySelector('#update-notes');
     this.toolbarGrid = this.container.querySelector('#toolbar-custom-grid');
     this.btnPresetEssential = this.container.querySelector('#btn-toolbar-preset-essential');
     this.btnPresetAll = this.container.querySelector('#btn-toolbar-preset-all');
@@ -483,6 +538,8 @@ export class WinIntegrationDialog {
     this.btnSelectSnipFolder = this.container.querySelector('#btn-select-snip-folder');
     this.btnOpenSnipFolder = this.container.querySelector('#btn-open-snip-folder');
     this.btnResetSnipFolder = this.container.querySelector('#btn-reset-snip-folder');
+    this.btnToggleStartup = this.container.querySelector('#btn-toggle-startup');
+    this.txtStartup = this.container.querySelector('#txt-startup');
   }
 
   async initSnipFolder() {
@@ -660,6 +717,103 @@ export class WinIntegrationDialog {
       await this.api.registerDefaultViewer();
       if (this.onToast) this.onToast('Windows Varsayılan Uygulamalar açıldı');
     });
+
+    this.btnToggleStartup?.addEventListener('click', async () => {
+      if (!this.api || typeof this.api.setStartup !== 'function') return;
+      const next = !this.isStartupEnabled;
+      const enabled = await this.api.setStartup(next);
+      this.isStartupEnabled = Boolean(enabled);
+      if (this.txtStartup) this.txtStartup.textContent = this.isStartupEnabled ? '✓ Başlangıçta Aktif' : 'Devre Dışı (Aç)';
+      this.btnToggleStartup.classList.toggle('active', this.isStartupEnabled);
+      if (this.onToast) this.onToast(this.isStartupEnabled ? '🚀 Windows başlangıcında otomatik başlatma açıldı' : 'Windows başlangıcında otomatik başlatma kapatıldı');
+    });
+
+    this.btnCheckUpdates?.addEventListener('click', async () => {
+      if (this.pendingUpdate) {
+        await this.installUpdate();
+      } else {
+        await this.checkUpdates();
+      }
+    });
+
+    this.btnOpenPrivacyWeb = this.container.querySelector('#btn-open-privacy-web');
+    this.btnOpenPrivacyWeb?.addEventListener('click', () => {
+      const url = 'https://www.vunera.info/vision/privacy';
+      if (this.api && typeof this.api.openExternal === 'function') {
+        this.api.openExternal(url);
+      } else {
+        window.open(url, '_blank');
+      }
+    });
+  }
+
+  async checkUpdates() {
+    if (!this.api || typeof this.api.checkForUpdates !== 'function') return;
+    this.btnCheckUpdates.disabled = true;
+    this.txtCheckUpdates.textContent = 'Kontrol ediliyor...';
+    this.updateProgressTrack.style.display = 'none';
+    try {
+      const res = await this.api.checkForUpdates();
+      if (!res || res.success === false) {
+        this.updateStatusText.textContent = `Kontrol edilemedi: ${res?.error || 'bilinmeyen hata'}`;
+        this.txtCheckUpdates.textContent = 'Tekrar Dene';
+        this.pendingUpdate = false;
+        return;
+      }
+      if (res.updateAvailable) {
+        this.updateStatusText.textContent = `Yeni sürüm mevcut: v${res.latestVersion} (mevcut: v${res.currentVersion})`;
+        this.updateNotes.style.display = res.notes ? 'block' : 'none';
+        this.updateNotes.textContent = res.notes || '';
+        this.txtCheckUpdates.textContent = 'İndir ve Kur';
+        this.pendingUpdate = true;
+      } else {
+        this.updateStatusText.textContent = `Güncel sürümdesiniz (v${res.currentVersion}).`;
+        this.updateNotes.style.display = 'none';
+        this.txtCheckUpdates.textContent = 'Güncellemeyi Kontrol Et';
+        this.pendingUpdate = false;
+        this.onToast?.('Uygulama güncel');
+      }
+    } catch (err) {
+      this.updateStatusText.textContent = 'Kontrol edilemedi: ' + err.message;
+      this.txtCheckUpdates.textContent = 'Tekrar Dene';
+      this.pendingUpdate = false;
+    } finally {
+      this.btnCheckUpdates.disabled = false;
+    }
+  }
+
+  async installUpdate() {
+    if (!this.api || typeof this.api.downloadAndInstallUpdate !== 'function') return;
+    this.btnCheckUpdates.disabled = true;
+    this.txtCheckUpdates.textContent = 'İndiriliyor...';
+    this.updateProgressTrack.style.display = 'block';
+    this.updateProgressBar.style.width = '0%';
+
+    const unsubscribe = this.api.onUpdateProgress?.((p) => {
+      const percent = p?.percent || 0;
+      this.updateProgressBar.style.width = percent + '%';
+      this.updateStatusText.textContent = `Güncelleme indiriliyor... %${percent}`;
+    });
+
+    try {
+      const res = await this.api.downloadAndInstallUpdate();
+      if (res && res.success) {
+        this.updateStatusText.textContent = `v${res.version} indirildi. Kurulum başlatıldı, uygulama yeniden başlayacak...`;
+        this.txtCheckUpdates.textContent = 'Kuruluyor...';
+      } else {
+        this.updateStatusText.textContent = 'Güncelleme başarısız: ' + (res?.error || 'bilinmeyen hata');
+        this.txtCheckUpdates.textContent = 'Tekrar Dene';
+        this.btnCheckUpdates.disabled = false;
+        this.updateProgressTrack.style.display = 'none';
+      }
+    } catch (err) {
+      this.updateStatusText.textContent = 'Güncelleme başarısız: ' + err.message;
+      this.txtCheckUpdates.textContent = 'Tekrar Dene';
+      this.btnCheckUpdates.disabled = false;
+      this.updateProgressTrack.style.display = 'none';
+    } finally {
+      if (unsubscribe) unsubscribe();
+    }
   }
 
   syncToolbarUI() {
@@ -687,6 +841,13 @@ export class WinIntegrationDialog {
     this.syncToolbarUI();
     await this.initSnipFolder();
 
+    if (!this.pendingUpdate && this.updateStatusText && this.api && typeof this.api.getSystemInfo === 'function') {
+      try {
+        const info = await this.api.getSystemInfo();
+        this.updateStatusText.textContent = `Mevcut sürüm: v${info.version}`;
+      } catch (_) {}
+    }
+
     if (this.api && typeof this.api.isContextMenuRegistered === 'function') {
       const isReg = await this.api.isContextMenuRegistered();
       if (this.txtContext) {
@@ -695,6 +856,15 @@ export class WinIntegrationDialog {
       if (this.btnToggleContext) {
         this.btnToggleContext.classList.toggle('active', isReg);
       }
+    }
+
+    if (this.api && typeof this.api.getStartup === 'function') {
+      try {
+        const isStartup = await this.api.getStartup();
+        this.isStartupEnabled = Boolean(isStartup);
+        if (this.txtStartup) this.txtStartup.textContent = this.isStartupEnabled ? '✓ Başlangıçta Aktif' : 'Devre Dışı (Aç)';
+        if (this.btnToggleStartup) this.btnToggleStartup.classList.toggle('active', this.isStartupEnabled);
+      } catch (_) {}
     }
   }
 

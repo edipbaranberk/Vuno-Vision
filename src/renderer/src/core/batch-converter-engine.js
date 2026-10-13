@@ -14,7 +14,7 @@ export const HEIC_EXTENSIONS = new Set([
 ]);
 
 export const STANDARD_EXTENSIONS = new Set([
-  '.jpg', '.jpeg', '.png', '.webp', '.avif', '.bmp', '.ico', '.svg'
+  '.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.bmp', '.ico', '.svg', '.tif', '.tiff'
 ]);
 
 export class BatchConverterEngine {
