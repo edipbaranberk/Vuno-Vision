@@ -148,7 +148,6 @@ const filesToCheck = [
   'src/preload/pin-preload.cjs',
   'src/renderer/src/core/gif-encoder.js',
   'src/renderer/src/components/compressor-dialog.js',
-  'src/renderer/src/components/cutout-tool.js',
   'dist/pin.html',
   'dist/snip.html'
 ];

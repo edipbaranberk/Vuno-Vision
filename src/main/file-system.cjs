@@ -1,7 +1,14 @@
 const fs = require('fs');
 const path = require('path');
 
-// Supported image extensions for V1
+// Supported video extensions for lightweight gallery preview
+const VIDEO_EXTENSIONS = new Set([
+  '.mp4',
+  '.webm',
+  '.mov',
+]);
+
+// Supported image & lightweight video extensions
 const SUPPORTED_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',
@@ -30,12 +37,26 @@ const SUPPORTED_EXTENSIONS = new Set([
   '.orf',
   '.rw2',
   '.pef',
+  // Lightweight Video Preview Formats
+  '.mp4',
+  '.webm',
+  '.mov',
 ]);
 
 const naturalCollator = new Intl.Collator(undefined, {
   numeric: true,
   sensitivity: 'base',
 });
+
+/**
+ * Check if a file extension is a supported video format
+ * @param {string} ext 
+ * @returns {boolean}
+ */
+function isVideoExtension(ext) {
+  if (!ext) return false;
+  return VIDEO_EXTENSIONS.has(ext.toLowerCase());
+}
 
 /**
  * Check if a file extension is supported
@@ -68,9 +89,13 @@ async function inspectFile(targetPath) {
     stats = await fs.promises.stat(resolvedPath);
   } catch (err) {
     if (err.code === 'ENOENT') {
-      throw new Error(`Dosya bulunamadı: "${resolvedPath}"`);
+      const missing = new Error(`Dosya bulunamadı: "${resolvedPath}"`);
+      missing.code = 'ENOENT';
+      throw missing;
     } else if (err.code === 'EACCES') {
-      throw new Error(`Dosyaya erişim izni reddedildi: "${resolvedPath}"`);
+      const denied = new Error(`Dosyaya erişim izni reddedildi: "${resolvedPath}"`);
+      denied.code = 'EACCES';
+      throw denied;
     }
     throw new Error(`Dosya okunamadı: ${err.message}`);
   }
@@ -84,6 +109,7 @@ async function inspectFile(targetPath) {
     path: resolvedPath,
     dir: path.dirname(resolvedPath),
     ext,
+    isVideo: isVideoExtension(ext),
     size: stats.size,
     mtime: stats.mtimeMs,
   };
@@ -114,6 +140,7 @@ async function scanDirectory(targetFilePath) {
           name: entry.name,
           path: path.join(dirPath, entry.name),
           ext,
+          isVideo: isVideoExtension(ext),
         });
       }
     }
@@ -208,6 +235,56 @@ async function getDirectoryFileStats(dirPath) {
  * @param {string[]} argv 
  * @returns {string|null}
  */
+/**
+ * Keep gallery entries that are still on disk.
+ * ENOENT entries are dropped. Other access errors stay so the caller can report them.
+ * @param {Array<{ path: string, name?: string, ext?: string }>} files
+ * @returns {Promise<Array<{ path: string, name?: string, ext?: string }>>}
+ */
+async function partitionExistingFiles(files) {
+  if (!Array.isArray(files) || files.length === 0) return [];
+
+  const checks = await Promise.all(files.map(async (file) => {
+    if (!file || typeof file.path !== 'string' || !file.path) return null;
+    try {
+      await fs.promises.access(file.path);
+      return file;
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return null;
+      return file;
+    }
+  }));
+
+  return checks.filter(Boolean);
+}
+
+/**
+ * Walk the original list from startIndex and return the first path that still exists.
+ * @param {Array<{ path: string }>} files
+ * @param {string[]} alivePaths
+ * @param {number} startIndex
+ * @param {number} step 1 for next, -1 for previous
+ * @returns {string|null}
+ */
+function pickSurvivorPath(files, alivePaths, startIndex, step) {
+  if (!Array.isArray(files) || files.length === 0) return null;
+
+  const alive = new Set((alivePaths || []).map((entry) => String(entry).toLowerCase()));
+  const total = files.length;
+  const direction = step < 0 ? -1 : 1;
+  const start = Number.isInteger(startIndex) ? startIndex : 0;
+
+  for (let offset = 0; offset < total; offset++) {
+    const index = ((start + direction * offset) % total + total) % total;
+    const file = files[index];
+    if (file && alive.has(String(file.path).toLowerCase())) {
+      return file.path;
+    }
+  }
+
+  return null;
+}
+
 function parseArgv(argv) {
   if (!Array.isArray(argv)) return null;
 
@@ -228,12 +305,35 @@ function parseArgv(argv) {
   return null;
 }
 
+/**
+ * True when filePath is the directory itself or a file inside it.
+ * A sibling such as "photos-private" does not match an authorized "photos" folder.
+ * @param {string} filePath
+ * @param {string} directory
+ * @returns {boolean}
+ */
+function isPathInsideDirectory(filePath, directory) {
+  if (!filePath || !directory || typeof filePath !== 'string' || typeof directory !== 'string') {
+    return false;
+  }
+  const normalized = path.resolve(filePath).toLowerCase();
+  const root = path.resolve(directory).toLowerCase();
+  if (normalized === root) return true;
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  return normalized.startsWith(prefix);
+}
+
 module.exports = {
   isSupportedExtension,
+  isVideoExtension,
   inspectFile,
   scanDirectory,
   getDirectoryFileStats,
+  partitionExistingFiles,
+  pickSurvivorPath,
+  isPathInsideDirectory,
   parseArgv,
   SUPPORTED_EXTENSIONS,
+  VIDEO_EXTENSIONS,
 };
 

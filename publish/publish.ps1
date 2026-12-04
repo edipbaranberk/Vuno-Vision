@@ -17,9 +17,9 @@ $ErrorActionPreference = "Stop"
 # ── Ayarlar ──────────────────────────────────────────────────────────────────
 $ProjectRoot = Split-Path -Parent $PSScriptRoot          # publish'in bir üstü = proje kökü
 $ReleaseDir  = Join-Path $ProjectRoot "release"          # electron-builder çıktı klasörü
-$R2Bucket    = "vuno-loop-videos"
-$R2Prefix    = "vuno-vision"
-$R2Base      = "https://pub-2579a8d7f18148d39d5d10db5046ddfe.r2.dev"
+$GhRepo      = "edipbaranberk/vunera-releases"
+$GhTag       = "vision-latest"
+$GhDownload  = "https://github.com/$GhRepo/releases/download/$GhTag"
 $SetupBase   = "VunoVision-Setup"
 $SiteLink    = "https://www.vunera.info/dl/vuno-vision-setup.exe"
 
@@ -91,6 +91,10 @@ if (-not $SkipBuild) {
         }
         npm run build
         if ($LASTEXITCODE -ne 0) { Fail "vite build başarısız." }
+        $unpackedDir = Join-Path $ReleaseDir "win-unpacked"
+        if (Test-Path $unpackedDir) {
+            Remove-Item -Recurse -Force $unpackedDir -ErrorAction SilentlyContinue
+        }
         npx electron-builder --win nsis
         if ($LASTEXITCODE -ne 0) { Fail "electron-builder derlemesi başarısız." }
     } finally { Pop-Location }
@@ -110,7 +114,7 @@ $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 $size = (Get-Item $setup).Length
 $manifest = [ordered]@{
     version   = $version
-    url       = "$R2Base/$R2Prefix/$SetupBase-$version.exe"
+    url       = "$GhDownload/$SetupBase-latest.exe"
     sha256    = $hash
     size      = $size
     notes     = $Notes
@@ -122,25 +126,22 @@ $json = $manifest | ConvertTo-Json
 Ok "SHA-256: $hash"
 Ok "Boyut  : $([math]::Round($size / 1MB, 1)) MB"
 
-# ── 4) R2'ye yükle ───────────────────────────────────────────────────────────
+# ── 4) GitHub Releases'a yükle ───────────────────────────────────────────────
 if (-not $SkipUpload) {
-    Step "4/4  R2'ye yükleniyor"
-    if (-not $env:CLOUDFLARE_API_TOKEN) {
-        $userToken = [Environment]::GetEnvironmentVariable('CLOUDFLARE_API_TOKEN', 'User')
-        if ($userToken) { $env:CLOUDFLARE_API_TOKEN = $userToken }
+    Step "4/4  GitHub Releases'a yükleniyor ($GhRepo / $GhTag)"
+    $stageDir = Join-Path $env:TEMP "vuno-vision-stage"
+    New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+    $stagedExe = Join-Path $stageDir "$SetupBase-latest.exe"
+    Copy-Item $setup $stagedExe -Force
+    $null = cmd /c "gh release view $GhTag --repo $GhRepo >nul 2>&1"
+    if ($LASTEXITCODE -ne 0) {
+        gh release create $GhTag --repo $GhRepo --title "Vuno Vision (Latest)" --notes "Vuno Vision official release."
+        if ($LASTEXITCODE -ne 0) { Fail "GitHub Release oluşturulamadı. 'gh auth status' ile girişi kontrol et." }
     }
-    npx wrangler r2 object put "$R2Bucket/$R2Prefix/$SetupBase-$version.exe" --file="$setup" --content-type="application/octet-stream" --remote
-    if ($LASTEXITCODE -ne 0) { Fail "wrangler yüklemesi başarısız. 'npx wrangler whoami' ile girişi kontrol et." }
-    npx wrangler r2 object put "$R2Bucket/$R2Prefix/$SetupBase-latest.exe" --file="$setup" --content-type="application/octet-stream" --remote
-    npx wrangler r2 object put "$R2Bucket/$R2Prefix/version.json" --file="$manifestPath" --content-type="application/json" --cache-control="no-cache" --remote
-    if ($LASTEXITCODE -ne 0) { Fail "version.json yüklenemedi." }
+    gh release upload $GhTag $stagedExe $manifestPath --repo $GhRepo --clobber
+    if ($LASTEXITCODE -ne 0) { Fail "GitHub Releases yüklemesi başarısız. 'gh auth status' ile girişi kontrol et." }
+    Remove-Item $stageDir -Recurse -Force -ErrorAction SilentlyContinue
     Ok "Yükleme tamam"
-
-    # Yeni sürüm yüklendi -> önceki sürümlü dosyayı sil (R2'de tek sürüm kalsın)
-    if ($current -and $current -ne $version) {
-        npx wrangler r2 object delete "$R2Bucket/$R2Prefix/$SetupBase-$current.exe" --remote *> $null
-        Write-Host "  Önceki sürüm silindi: $current" -ForegroundColor DarkGray
-    }
 } else {
     Step "4/4  Yükleme atlandı (-SkipUpload)"
 }

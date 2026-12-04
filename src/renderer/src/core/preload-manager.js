@@ -25,6 +25,7 @@ export class PreloadManager {
     this.activeWorkers = 0;
     this.maxConcurrent = 2; // Strict concurrency cap to prevent UI/disk stalls
     this.idleHandle = null;
+    this.generation = 0;
   }
 
   /**
@@ -121,13 +122,15 @@ export class PreloadManager {
    * @param {'high'|'low'} priority 
    */
   async startPreload(path, priority) {
+    const generation = this.generation;
     this.activeWorkers++;
     const controller = new AbortController();
     this.activeControllers.set(path, controller);
 
     try {
       const data = await this.loader.load(path, controller.signal);
-      if (data && data.bitmap && !controller.signal.aborted) {
+      if (generation !== this.generation || controller.signal.aborted) return;
+      if (data && data.bitmap) {
         // Calculate protected paths (current ±1)
         const protectedPaths = this.getProtectedPaths();
         this.cache.set(path, data, protectedPaths, priority);
@@ -136,8 +139,10 @@ export class PreloadManager {
       // Aborted or non-fatal decode error during background preload
     } finally {
       this.activeControllers.delete(path);
-      this.activeWorkers--;
-      this.processQueue();
+      this.activeWorkers = Math.max(0, this.activeWorkers - 1);
+      if (generation === this.generation) {
+        this.processQueue();
+      }
     }
   }
 
@@ -160,12 +165,19 @@ export class PreloadManager {
    * Cancel all in-flight preloads
    */
   cancelAll() {
+    this.generation++;
     for (const controller of this.activeControllers.values()) {
       controller.abort();
     }
     this.activeControllers.clear();
     this.highPriorityQueue = [];
     this.lowPriorityQueue = [];
-    this.activeWorkers = 0;
+    if (this.idleHandle != null) {
+      if (typeof cancelIdleCallback === 'function') cancelIdleCallback(this.idleHandle);
+      clearTimeout(this.idleHandle);
+      this.idleHandle = null;
+    }
+    // Leave activeWorkers alone. In-flight loads decrement it when they finish,
+    // so the concurrency cap cannot drop below zero and start a decode storm.
   }
 }

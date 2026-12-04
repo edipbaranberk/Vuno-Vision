@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, nativeImage, globalShortcut, shell, Tray, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeImage, globalShortcut, shell, Tray, Menu, powerMonitor } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -12,7 +12,7 @@ function dlog(msg) {
 }
 
 const { registerScheme, setupProtocolHandler, authorizeDirectory, authorizedDirectories } = require('./protocol.cjs');
-const { scanDirectory, parseArgv, inspectFile, getDirectoryFileStats } = require('./file-system.cjs');
+const { scanDirectory, parseArgv, inspectFile, getDirectoryFileStats, partitionExistingFiles, pickSurvivorPath } = require('./file-system.cjs');
 const { handleShowSaveDialog, handleSaveExportedFile, handleShowInFolder } = require('./export.cjs');
 const { computeFileSha256, findExactDuplicates, handleSafeTrashFile } = require('./smart-gallery-backend.cjs');
 const { handleRecognizeText } = require('./ocr-backend.cjs');
@@ -24,12 +24,14 @@ const {
   unregisterContextMenu,
   isContextMenuRegistered,
   registerDefaultViewer,
+  syncWindowsIntegrationIfNeeded,
   checkLivePhotoCompanion,
 } = require('./windows-integration.cjs');
-const { launchSnipper } = require('./snipper.cjs');
+const { launchSnipper, forceCleanupSnipper } = require('./snipper.cjs');
 const { uploadImage } = require('./uploader.cjs');
 const { createPinWindow, setupPinIPC } = require('./floating-pin.cjs');
 const { setupUpdaterIPC } = require('./updater.cjs');
+const { setupAiPackIPC } = require('./ai-pack.cjs');
 
 dlog('2. Modules required successfully.');
 
@@ -51,9 +53,165 @@ if (!gotTheLock) {
   dlog('5. Lock ACQUIRED.');
   let mainWindow = null;
   let activeState = null;
+  let galleryChain = Promise.resolve();
   let pendingFileToOpen = parseArgv(process.argv);
+
+  function withGalleryLock(task) {
+    const run = galleryChain.then(task, task);
+    galleryChain = run.then(() => {}, () => {});
+    return run;
+  }
+
+  function isMissingFileError(err) {
+    return !!(err && (err.code === 'ENOENT' || /Dosya bulunamadı/i.test(err.message || '')));
+  }
+
+  function emptyGallery(directory) {
+    return {
+      current: null,
+      currentIndex: -1,
+      total: 0,
+      files: [],
+      directory: directory || null,
+    };
+  }
+
+  function publishGallery(state) {
+    activeState = state;
+    watchGalleryDirectory(state?.directory || null);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('file:opened', activeState);
+    }
+    return activeState;
+  }
+
+  let dirWatcher = null;
+  let watchTimer = null;
+  let watchedDir = '';
+
+  function stopGalleryWatch() {
+    clearTimeout(watchTimer);
+    watchTimer = null;
+    if (dirWatcher) {
+      try { dirWatcher.close(); } catch (_) {}
+      dirWatcher = null;
+    }
+    watchedDir = '';
+  }
+
+  function watchGalleryDirectory(directory) {
+    if (!directory) {
+      stopGalleryWatch();
+      return;
+    }
+    const resolved = path.resolve(directory);
+    if (resolved === watchedDir && dirWatcher) return;
+    stopGalleryWatch();
+    watchedDir = resolved;
+    try {
+      dirWatcher = fs.watch(resolved, { persistent: false }, () => {
+        clearTimeout(watchTimer);
+        watchTimer = setTimeout(() => {
+          withGalleryLock(() => refreshGalleryFromDisk()).catch(() => {});
+        }, 350);
+      });
+      dirWatcher.on('error', () => stopGalleryWatch());
+    } catch (_) {
+      watchedDir = '';
+    }
+  }
+
+  async function refreshGalleryFromDisk() {
+    if (!activeState || !activeState.directory) return activeState;
+    const previous = (activeState.files || []).map((file) => file.path.toLowerCase()).join('\n');
+    const currentPath = activeState.current?.path;
+    let anchor = currentPath;
+    if (anchor) {
+      try {
+        await fs.promises.access(anchor);
+      } catch (err) {
+        if (err && err.code === 'ENOENT') anchor = null;
+      }
+    }
+    if (!anchor) {
+      return dropMissingFromGallery();
+    }
+    let state;
+    try {
+      state = await scanDirectory(anchor);
+    } catch (err) {
+      if (isMissingFileError(err)) return dropMissingFromGallery();
+      return activeState;
+    }
+    const next = state.files.map((file) => file.path.toLowerCase()).join('\n');
+    if (next === previous) return activeState;
+    authorizeDirectory(state.directory);
+    return publishGallery(state);
+  }
+
+  /**
+   * Drop gallery entries whose files are gone.
+   * Stays on the current image when it still exists. Otherwise opens the nearest survivor.
+   * Missing files do not raise a user-facing error.
+   */
+  async function dropMissingFromGallery() {
+    if (!activeState || !Array.isArray(activeState.files) || activeState.files.length === 0) {
+      return activeState;
+    }
+
+    const previousFiles = activeState.files;
+    const alive = await partitionExistingFiles(previousFiles);
+    const unchanged = alive.length === previousFiles.length
+      && alive.every((file, index) => file.path === previousFiles[index].path);
+    if (unchanged) return activeState;
+
+    const directory = activeState.directory || activeState.current?.dir || null;
+    if (alive.length === 0) {
+      return publishGallery(emptyGallery(directory));
+    }
+
+    const currentPath = activeState.current?.path || '';
+    const currentSurvived = alive.some((file) => file.path.toLowerCase() === currentPath.toLowerCase());
+    const fallbackPath = currentSurvived
+      ? currentPath
+      : pickSurvivorPath(previousFiles, alive.map((file) => file.path), activeState.currentIndex, 1);
+
+    let inspected = currentSurvived ? activeState.current : null;
+    if (!inspected || inspected.path.toLowerCase() !== String(fallbackPath).toLowerCase()) {
+      const candidates = [];
+      if (fallbackPath) candidates.push(fallbackPath);
+      for (const file of alive) {
+        if (!candidates.some((candidate) => candidate.toLowerCase() === file.path.toLowerCase())) {
+          candidates.push(file.path);
+        }
+      }
+      for (const candidate of candidates) {
+        try {
+          inspected = await inspectFile(candidate);
+          break;
+        } catch (err) {
+          if (!isMissingFileError(err)) throw err;
+          inspected = null;
+        }
+      }
+    }
+
+    if (!inspected) {
+      return publishGallery(emptyGallery(directory));
+    }
+
+    const currentIndex = alive.findIndex((file) => file.path.toLowerCase() === inspected.path.toLowerCase());
+    return publishGallery({
+      current: inspected,
+      currentIndex: currentIndex === -1 ? 0 : currentIndex,
+      total: alive.length,
+      files: alive,
+      directory: inspected.dir || directory,
+    });
+  }
   let tray = null;
   let isQuitting = false;
+  let appServicesRegistered = false;
 
   function createSystemTray() {
     if (tray && !tray.isDestroyed()) return;
@@ -137,12 +295,19 @@ if (!gotTheLock) {
       const state = await scanDirectory(targetPath);
       authorizeDirectory(state.directory);
       activeState = state;
+      watchGalleryDirectory(state.directory);
 
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('file:opened', activeState);
       }
       return { success: true, state: activeState };
     } catch (err) {
+      const resolved = path.resolve(targetPath);
+      const inGallery = activeState?.files?.some((file) => file.path.toLowerCase() === resolved.toLowerCase());
+      if (isMissingFileError(err) && inGallery) {
+        const state = await dropMissingFromGallery();
+        return { success: true, state, pruned: true };
+      }
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('file:error', {
           message: err.message,
@@ -199,6 +364,10 @@ if (!gotTheLock) {
     }
 
 
+    // Register IPC handlers once across app lifetime (prevents duplicate-handler crash if window is recreated)
+    if (!appServicesRegistered) {
+      appServicesRegistered = true;
+
     // Window controls handlers
     ipcMain.handle('window:minimize', () => {
       if (mainWindow) mainWindow.minimize();
@@ -243,24 +412,25 @@ if (!gotTheLock) {
     });
 
     // File operation handlers
-    ipcMain.handle('file:open', async (_event, targetPath) => {
-      return await loadFileAndDirectory(targetPath);
+    ipcMain.handle('file:open', (_event, targetPath) => {
+      return withGalleryLock(() => loadFileAndDirectory(targetPath));
     });
 
     ipcMain.handle('file:showOpenDialog', async () => {
       if (!mainWindow || mainWindow.isDestroyed()) return null;
       const result = await dialog.showOpenDialog(mainWindow, {
-        title: 'Görsel Seç',
+        title: 'Görsel veya Kısa Video Seç',
         properties: ['openFile'],
         filters: [
-          { name: 'Tüm Desteklenen Görseller', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif', 'tif', 'tiff', 'arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
+          { name: 'Tüm Desteklenen Medya', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg', 'heic', 'heif', 'tif', 'tiff', 'arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef', 'mp4', 'webm', 'mov'] },
           { name: 'Kamera RAW Dosyaları (*.arw, *.cr2, *.cr3, *.nef, *.dng, *.raf)', extensions: ['arw', 'cr2', 'cr3', 'nef', 'dng', 'raf', 'orf', 'rw2', 'pef'] },
           { name: 'Standart Görseller (*.jpg, *.png, *.gif, *.webp, *.heic)', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'avif', 'bmp', 'ico', 'tif', 'tiff'] },
+          { name: 'Kısa Videolar (*.mp4, *.webm, *.mov)', extensions: ['mp4', 'webm', 'mov'] },
           { name: 'Tüm Dosyalar', extensions: ['*'] }
         ],
       });
       if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
-        return await loadFileAndDirectory(result.filePaths[0]);
+        return await withGalleryLock(() => loadFileAndDirectory(result.filePaths[0]));
       }
       return null;
     });
@@ -269,7 +439,7 @@ if (!gotTheLock) {
       return activeState;
     });
 
-    ipcMain.handle('file:navigate', async (_event, direction) => {
+    ipcMain.handle('file:navigate', (_event, direction) => withGalleryLock(async () => {
       if (!activeState || !activeState.files || activeState.files.length === 0) {
         return null;
       }
@@ -288,30 +458,72 @@ if (!gotTheLock) {
       }
 
       const nextTarget = activeState.files[newIndex];
-      if (nextTarget) {
-        try {
-          const inspected = await inspectFile(nextTarget.path);
-          activeState.current = inspected;
-          activeState.currentIndex = newIndex;
-          mainWindow?.webContents.send('file:opened', activeState);
-          return activeState;
-        } catch (err) {
-          mainWindow?.webContents.send('file:error', {
-            message: err.message,
-            path: nextTarget.path,
-          });
+      if (!nextTarget) return null;
+
+      try {
+        const inspected = await inspectFile(nextTarget.path);
+        activeState.current = inspected;
+        activeState.currentIndex = newIndex;
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('file:opened', activeState);
         }
+        return activeState;
+      } catch (err) {
+        if (!isMissingFileError(err)) {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('file:error', {
+              message: err.message,
+              path: nextTarget.path,
+            });
+          }
+          return null;
+        }
+
+        const previousFiles = activeState.files;
+        const failedIndex = newIndex;
+        const step = direction === 'prev' ? -1 : 1;
+        const updated = await dropMissingFromGallery();
+        if (!updated || !updated.current) return updated;
+
+        // Arrow navigation should land on the next real image, not stay put.
+        if (direction === 'next' || direction === 'prev') {
+          const survivor = pickSurvivorPath(
+            previousFiles,
+            updated.files.map((file) => file.path),
+            failedIndex,
+            step
+          );
+          if (survivor && survivor.toLowerCase() !== updated.current.path.toLowerCase()) {
+            try {
+              const inspected = await inspectFile(survivor);
+              const currentIndex = updated.files.findIndex((file) => file.path.toLowerCase() === inspected.path.toLowerCase());
+              return publishGallery({
+                ...updated,
+                current: inspected,
+                currentIndex: currentIndex === -1 ? 0 : currentIndex,
+                total: updated.files.length,
+                directory: inspected.dir || updated.directory,
+              });
+            } catch (survivorErr) {
+              if (!isMissingFileError(survivorErr)) throw survivorErr;
+            }
+          }
+        }
+
+        return updated;
       }
-      return null;
-    });
+    }));
+
+    // Re-check the open gallery and remove files that were deleted on disk.
+    ipcMain.handle('file:syncGallery', () => withGalleryLock(() => dropMissingFromGallery()));
 
     // Refresh active directory (e.g. after new file exported into current gallery)
-    ipcMain.handle('file:refresh', async () => {
+    ipcMain.handle('file:refresh', () => withGalleryLock(async () => {
       if (activeState && activeState.current && activeState.current.path) {
         return await loadFileAndDirectory(activeState.current.path);
       }
       return null;
-    });
+    }));
 
     // Export & Save As handlers
     ipcMain.handle('export:showSaveDialog', async (_event, options) => {
@@ -446,7 +658,7 @@ if (!gotTheLock) {
 
     // Windows Integration, Screen Snipping, Clipboard & Live Photos
     ipcMain.handle('screen:capture', async () => {
-      launchSnipper(mainWindow);
+      await launchSnipper(mainWindow);
       return { success: true };
     });
 
@@ -504,13 +716,67 @@ if (!gotTheLock) {
       return await uploadImage(dataUrl, filename);
     });
 
-    setupPinIPC(() => mainWindow);
+    setupPinIPC(() => mainWindow, (filePath) => {
+      withGalleryLock(() => loadFileAndDirectory(filePath)).catch(() => {});
+    });
     setupUpdaterIPC(() => mainWindow);
+    setupAiPackIPC(() => mainWindow);
+
+    ipcMain.handle('file:copyToFolder', async (_event, filePaths, destDir) => {
+      if (!Array.isArray(filePaths) || !destDir) return { success: false, copied: 0 };
+      try {
+        await fs.promises.mkdir(destDir, { recursive: true });
+        let copied = 0;
+        for (const src of filePaths) {
+          if (!src || !fs.existsSync(src)) continue;
+          const base = path.basename(src);
+          let target = path.join(destDir, base);
+          if (fs.existsSync(target)) {
+            const ext = path.extname(base);
+            const stem = base.slice(0, base.length - ext.length);
+            target = path.join(destDir, `${stem}_${Date.now()}${ext}`);
+          }
+          await fs.promises.copyFile(src, target);
+          copied++;
+        }
+        return { success: true, copied, destDir };
+      } catch (err) {
+        return { success: false, copied: 0, error: err.message };
+      }
+    });
 
     ipcMain.handle('pin:create', (_event, params) => {
       const pinWin = createPinWindow(params, mainWindow);
       return { success: Boolean(pinWin) };
     });
+
+    // Register Global System Hotkeys for Screen Snipper (Works anywhere in Windows!)
+    const registerGlobalShortcuts = (forceReregister = false) => {
+      const shortcuts = ['Insert', 'CommandOrControl+Shift+S', 'PrintScreen'];
+      for (const key of shortcuts) {
+        try {
+          if (forceReregister) {
+            try { globalShortcut.unregister(key); } catch (_) {}
+          }
+          if (forceReregister || !globalShortcut.isRegistered(key)) {
+            const ok = globalShortcut.register(key, () => {
+              dlog(`Global shortcut triggered: ${key}`);
+              launchSnipper(mainWindow);
+            });
+            dlog(`Registered global shortcut '${key}': ${ok}`);
+          }
+        } catch (e) {
+          dlog(`Failed to register global shortcut '${key}': ${e.message}`);
+        }
+      }
+    };
+
+    registerGlobalShortcuts(false);
+    try {
+      powerMonitor.on('resume', () => setTimeout(() => registerGlobalShortcuts(true), 1200));
+      powerMonitor.on('unlock-screen', () => setTimeout(() => registerGlobalShortcuts(true), 800));
+    } catch (_) {}
+    } // end if (!appServicesRegistered)
 
     mainWindow.on('maximize', () => {
       mainWindow?.webContents.send('window:stateChange', true);
@@ -586,25 +852,6 @@ if (!gotTheLock) {
       }
     }, 800);
 
-    // Register Global System Hotkeys for Screen Snipper (Works anywhere in Windows!)
-    const registerGlobalShortcuts = () => {
-      const shortcuts = ['Insert', 'CommandOrControl+Shift+S', 'PrintScreen'];
-      for (const key of shortcuts) {
-        try {
-          if (!globalShortcut.isRegistered(key)) {
-            const ok = globalShortcut.register(key, () => {
-              dlog(`Global shortcut triggered: ${key}`);
-              launchSnipper(mainWindow);
-            });
-            dlog(`Registered global shortcut '${key}': ${ok}`);
-          }
-        } catch (e) {
-          dlog(`Failed to register global shortcut '${key}': ${e.message}`);
-        }
-      }
-    };
-
-    registerGlobalShortcuts();
     createSystemTray();
 
     mainWindow.on('close', (e) => {
@@ -637,6 +884,8 @@ if (!gotTheLock) {
       }
     } else {
       dlog('second-instance: mainWindow was destroyed/null. Recreating window...');
+      const newFilePath = parseArgv(commandLine);
+      if (newFilePath) pendingFileToOpen = newFilePath;
       createWindow();
     }
   });
@@ -646,6 +895,9 @@ if (!gotTheLock) {
     try {
       app.setAppUserModelId('com.vunosoftware.vunovision');
     } catch (_) {}
+    if (app.isPackaged) {
+      syncWindowsIntegrationIfNeeded(process.execPath).catch(() => {});
+    }
     setupProtocolHandler();
     createWindow();
 
@@ -660,6 +912,7 @@ if (!gotTheLock) {
 
   app.on('will-quit', () => {
     try {
+      forceCleanupSnipper();
       globalShortcut.unregisterAll();
       if (tray && !tray.isDestroyed()) {
         tray.destroy();

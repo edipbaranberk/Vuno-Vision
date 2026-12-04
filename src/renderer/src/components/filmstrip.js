@@ -8,12 +8,14 @@ export class Filmstrip {
   /**
    * @param {HTMLElement} container 
    * @param {import('../core/thumbnail-loader.js').ThumbnailLoader} loader 
-   * @param {function(number): void} onSelect 
+   * @param {function(number): void} onSelect
+   * @param {function(string): void} [onMissing]
    */
-  constructor(container, loader, onSelect) {
+  constructor(container, loader, onSelect, onMissing) {
     this.container = container;
     this.loader = loader;
     this.onSelect = onSelect;
+    this.onMissing = onMissing;
 
     this.track = container.querySelector('#filmstrip-track');
     this.btnScrollLeft = container.querySelector('#filmstrip-scroll-left');
@@ -22,6 +24,10 @@ export class Filmstrip {
     this.files = [];
     this.currentIndex = -1;
     this.isVisible = true;
+    this.virtualized = false;
+    this.windowStart = -1;
+    this.windowEnd = -1;
+    this.itemStride = 72;
 
     // Map of index -> DOM element
     this.items = new Map();
@@ -59,6 +65,10 @@ export class Filmstrip {
       }
     }, { passive: false });
 
+    this.track?.addEventListener('scroll', () => {
+      if (this.virtualized) this.renderWindow();
+    }, { passive: true });
+
     // Setup IntersectionObserver for visible-only lazy thumbnail loading
     this.observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -78,7 +88,6 @@ export class Filmstrip {
     if (!this.files || this.files.length === 0) return;
     const total = this.files.length;
     const newIdx = (this.currentIndex + delta + total) % total;
-    this.setActiveIndex(newIdx);
     this.onSelect?.(newIdx);
   }
 
@@ -88,67 +97,141 @@ export class Filmstrip {
     }
   }
 
+  createItem(idx) {
+    const file = this.files[idx];
+    const itemEl = document.createElement('div');
+    itemEl.className = `filmstrip-item ${idx === this.currentIndex ? 'active' : ''}`;
+    itemEl.dataset.index = idx;
+    itemEl.title = file ? `${idx + 1}. ${file.name}` : '';
+    if (this.virtualized) itemEl.style.width = '64px';
+
+    const thumbCanvas = document.createElement('canvas');
+    thumbCanvas.className = 'thumb-canvas';
+    itemEl.appendChild(thumbCanvas);
+
+    const placeholder = document.createElement('div');
+    placeholder.className = 'thumb-skeleton';
+    itemEl.appendChild(placeholder);
+
+    const ext = (file?.ext || file?.name?.slice(file.name.lastIndexOf('.')) || '').toLowerCase();
+    if (file?.isVideo || ext === '.mp4' || ext === '.webm' || ext === '.mov') {
+      const videoBadge = document.createElement('span');
+      videoBadge.className = 'thumb-video-badge';
+      videoBadge.textContent = '▶';
+      itemEl.appendChild(videoBadge);
+    }
+
+    itemEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+
+    itemEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const index = parseInt(itemEl.dataset.index, 10);
+      if (this.currentIndex !== index) {
+        this.onSelect?.(index);
+      }
+    });
+
+    return itemEl;
+  }
+
   /**
-   * Set list of files and render virtual placeholder strip
-   * @param {Array<{ path: string, name: string }>} files 
-   * @param {number} activeIndex 
+   * Set list of files and render the strip.
+   * Folders larger than 48 images keep only the visible window in the DOM.
+   * @param {Array<{ path: string, name: string }>} files
+   * @param {number} activeIndex
    */
   setFiles(files, activeIndex = 0) {
     this.files = files || [];
     this.currentIndex = activeIndex;
+    this.virtualized = this.files.length > 48;
+    this.windowStart = -1;
+    this.windowEnd = -1;
 
     if (!this.track) return;
 
-    // Disconnect previous observers and clear track
     this.observer.disconnect();
     this.track.innerHTML = '';
     this.items.clear();
+    this.track.style.paddingLeft = '';
+    this.track.style.paddingRight = '';
+    this.track.style.scrollBehavior = this.virtualized ? 'auto' : '';
 
     if (this.files.length === 0) {
       this.hide();
       return;
     }
 
-    // Build virtual lightweight placeholder nodes
+    if (this.virtualized) {
+      this.scrollToIndex(this.currentIndex);
+      return;
+    }
+
     const fragment = document.createDocumentFragment();
-
     this.files.forEach((file, idx) => {
-      const itemEl = document.createElement('div');
-      itemEl.className = `filmstrip-item ${idx === this.currentIndex ? 'active' : ''}`;
-      itemEl.dataset.index = idx;
-      itemEl.title = `${idx + 1}. ${file.name}`;
-
-      // Inner canvas for thumbnail drawing
-      const thumbCanvas = document.createElement('canvas');
-      thumbCanvas.className = 'thumb-canvas';
-      itemEl.appendChild(thumbCanvas);
-
-      // Skeleton placeholder glow
-      const placeholder = document.createElement('div');
-      placeholder.className = 'thumb-skeleton';
-      itemEl.appendChild(placeholder);
-
-      itemEl.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-      });
-
-      itemEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.currentIndex !== idx) {
-          this.setActiveIndex(idx);
-          this.onSelect?.(idx);
-        }
-      });
-
+      const itemEl = this.createItem(idx);
       this.items.set(idx, itemEl);
       this.observer.observe(itemEl);
       fragment.appendChild(itemEl);
     });
 
     this.track.appendChild(fragment);
-
-    // Scroll active item to center
     this.scrollToIndex(this.currentIndex);
+  }
+
+  /**
+   * Mount only the thumbnails near the scroll position.
+   * @param {number|null} focusIndex
+   */
+  renderWindow(focusIndex = null) {
+    if (!this.virtualized || !this.track) return;
+
+    const stride = this.itemStride;
+    const total = this.files.length;
+    const view = this.track.clientWidth || 640;
+    const buffer = 8;
+    const visible = Math.ceil(view / stride) + buffer * 2;
+    const anchor = focusIndex == null ? Math.floor(this.track.scrollLeft / stride) : focusIndex;
+    const start = Math.max(0, anchor - buffer);
+    const end = Math.min(total, start + visible);
+
+    if (focusIndex == null && this.windowStart === start && this.windowEnd === end && this.items.size > 0) {
+      return;
+    }
+
+    this.windowStart = start;
+    this.windowEnd = end;
+
+    for (const [idx, el] of this.items) {
+      if (idx < start || idx >= end) {
+        this.observer.unobserve(el);
+        el.remove();
+        this.items.delete(idx);
+      }
+    }
+
+    this.track.style.paddingLeft = `${start * stride}px`;
+    this.track.style.paddingRight = `${Math.max(0, total - end) * stride}px`;
+
+    const ordered = [];
+    for (let idx = start; idx < end; idx++) {
+      let el = this.items.get(idx);
+      if (!el) {
+        el = this.createItem(idx);
+        this.items.set(idx, el);
+        this.observer.observe(el);
+      } else if (idx === this.currentIndex) {
+        el.classList.add('active');
+      }
+      ordered.push(el);
+    }
+
+    for (let i = 0; i < ordered.length; i++) {
+      if (this.track.children[i] !== ordered[i]) {
+        this.track.insertBefore(ordered[i], this.track.children[i] || null);
+      }
+    }
   }
 
   /**
@@ -164,6 +247,8 @@ export class Filmstrip {
 
     try {
       const data = await this.loader.load(file.path);
+      if (this.files[index]?.path !== file.path) return;
+      if (itemEl.dataset.index !== String(index)) return;
       if (!data || !data.bitmap) return;
 
       const canvas = itemEl.querySelector('.thumb-canvas');
@@ -187,7 +272,11 @@ export class Filmstrip {
       this.observer.unobserve(itemEl);
 
     } catch (err) {
-      // Non-fatal thumbnail failure, leave graceful placeholder
+      const message = String(err?.message || '');
+      if (/\(404[:\s]/i.test(message) || /Thumbnail okunamadı:\s*404/i.test(message) || /Dosya bulunamadı/i.test(message)) {
+        itemEl.dataset.missing = 'true';
+        this.onMissing?.(file.path);
+      }
     }
   }
 
@@ -197,20 +286,31 @@ export class Filmstrip {
    */
   setActiveIndex(newIndex) {
     if (this.currentIndex === newIndex) return;
+    if (newIndex < 0 || newIndex >= this.files.length) return;
 
     const oldEl = this.items.get(this.currentIndex);
     if (oldEl) oldEl.classList.remove('active');
 
     this.currentIndex = newIndex;
+    this.scrollToIndex(newIndex);
 
     const newEl = this.items.get(newIndex);
-    if (newEl) {
-      newEl.classList.add('active');
-      this.scrollToIndex(newIndex);
-    }
+    if (newEl) newEl.classList.add('active');
   }
 
   scrollToIndex(index) {
+    if (this.virtualized && this.track) {
+      this.renderWindow(index);
+      const stride = this.itemStride;
+      const view = this.track.clientWidth || 640;
+      const left = Math.max(0, index * stride - (view - stride) / 2);
+      if (Math.abs(this.track.scrollLeft - left) > 1) {
+        this.track.scrollLeft = left;
+      }
+      this.renderWindow();
+      return;
+    }
+
     const el = this.items.get(index);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });

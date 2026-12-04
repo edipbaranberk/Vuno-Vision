@@ -13,26 +13,100 @@ const { uploadImage } = require('./uploader.cjs');
 const { handleRecognizeText } = require('./ocr-backend.cjs');
 
 let snipWindow = null;
+let isLaunching = false;
+let launchStartedAt = 0;
+let activeCleanup = null;
+let activeRecordingMode = false;
+
+function unregisterEscapeShortcut() {
+  try {
+    globalShortcut.unregister('Escape');
+  } catch (_) {}
+}
+
+function forceCleanupSnipper() {
+  if (typeof activeCleanup === 'function') {
+    try { activeCleanup(); } catch (_) {}
+    return;
+  }
+  unregisterEscapeShortcut();
+  if (snipWindow && !snipWindow.isDestroyed()) {
+    try { snipWindow.destroy(); } catch (_) {}
+  }
+  snipWindow = null;
+  activeRecordingMode = false;
+  isLaunching = false;
+  launchStartedAt = 0;
+  clearSnipIpc();
+}
+
+function clearSnipIpc() {
+  const handlers = [
+    'snip:getInitData',
+    'snip:upload',
+    'snip:saveVideo',
+    'snip:saveGif',
+    'snip:extractText',
+    'snip:saveImageAs',
+    'snip:quickSave',
+    'snip:showItemInFolder',
+    'snip:getDefaultFolder',
+  ];
+  const listeners = [
+    'snip:recordMode',
+    'snip:previewMode',
+    'snip:completeSave',
+    'snip:done',
+    'snip:copy',
+    'snip:pin',
+    'snip:cancel',
+    'snip:finishUpload',
+    'snip:openExternal',
+    'snip:copyText',
+  ];
+  for (const ch of handlers) {
+    try { ipcMain.removeHandler(ch); } catch (_) {}
+  }
+  for (const ch of listeners) {
+    try { ipcMain.removeAllListeners(ch); } catch (_) {}
+  }
+}
 
 /**
  * Launch interactive screen snipping tool
  * @param {import('electron').BrowserWindow} mainWindow 
  */
 async function launchSnipper(mainWindow) {
-  if (snipWindow && !snipWindow.isDestroyed()) {
-    snipWindow.focus();
-    return;
+  // Guard against stuck isLaunching flag (e.g. if a previous capture stalled > 5s)
+  if (isLaunching) {
+    if (Date.now() - launchStartedAt < 5000) {
+      return;
+    }
+    isLaunching = false;
   }
+
+  if (snipWindow && !snipWindow.isDestroyed()) {
+    // If actively recording video, keep recording alive and bring the HUD to front
+    if (activeRecordingMode) {
+      try {
+        snipWindow.setAlwaysOnTop(true, 'screen-saver');
+        if (typeof snipWindow.moveTop === 'function') snipWindow.moveTop();
+        snipWindow.show();
+        snipWindow.focus();
+      } catch (_) {}
+      return;
+    }
+    // Otherwise destroy any existing/stale overlay and launch a fresh capture on the active display
+    forceCleanupSnipper();
+  }
+
+  isLaunching = true;
+  launchStartedAt = Date.now();
+  clearSnipIpc();
 
   const wasVisible = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible();
 
-  // 1. Temporarily hide mainWindow so it is not captured on desktop
-  if (wasVisible) {
-    mainWindow.hide();
-    await new Promise(r => setTimeout(r, 160));
-  }
-
-  // 2. Identify active display nearest to user cursor (Multi-Monitor Safe)
+  // 1. Identify active display nearest to user cursor (Multi-Monitor Safe)
   const cursorPoint = screen.getCursorScreenPoint();
   const activeDisplay = screen.getDisplayNearestPoint(cursorPoint) || screen.getPrimaryDisplay();
   const { width, height, x, y } = activeDisplay.bounds;
@@ -41,14 +115,17 @@ async function launchSnipper(mainWindow) {
   let captureDataUrl = null;
   let targetSourceId = 'screen:0:0';
   try {
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: {
-        width: Math.round(width * scale),
-        height: Math.round(height * scale),
-      },
-      fetchWindowIcons: false
-    });
+    const sources = await Promise.race([
+      desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: {
+          width: Math.round(width * scale),
+          height: Math.round(height * scale),
+        },
+        fetchWindowIcons: false
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Desktop capture timeout')), 3000)),
+    ]);
 
     if (sources && sources.length > 0) {
       // In Electron on Windows, sources are ordered matching screen.getAllDisplays()
@@ -66,16 +143,12 @@ async function launchSnipper(mainWindow) {
     }
   } catch (err) {
     console.error('Desktop capture error:', err);
+  } finally {
+    isLaunching = false;
+    launchStartedAt = 0;
   }
 
-  // 3. Register Native OS Global Shortcut for Escape as an absolute failsafe
-  const unregisterEscape = () => {
-    try {
-      globalShortcut.unregister('Escape');
-    } catch (_) {}
-  };
-
-  // 4. Create fullscreen borderless overlay window on active display
+  // 3. Create fullscreen borderless overlay window on active display
   snipWindow = new BrowserWindow({
     x,
     y,
@@ -98,7 +171,7 @@ async function launchSnipper(mainWindow) {
     }
   });
 
-  let recordingMode = false;
+  activeRecordingMode = false;
 
   ipcMain.handle('snip:getInitData', () => {
     return { dataUrl: captureDataUrl, sourceId: targetSourceId };
@@ -108,7 +181,8 @@ async function launchSnipper(mainWindow) {
   // layered window sits on top of the screen being captured.
   ipcMain.on('snip:recordMode', (_event, b) => {
     if (!snipWindow || snipWindow.isDestroyed() || !b) return;
-    recordingMode = true;
+    activeRecordingMode = true;
+    unregisterEscapeShortcut();
     try {
       snipWindow.setBounds({
         x: x + Math.round(b.left),
@@ -125,7 +199,7 @@ async function launchSnipper(mainWindow) {
       snipWindow.setBounds({ x, y, width, height });
       snipWindow.focus();
     } catch (_) {}
-    recordingMode = false;
+    activeRecordingMode = false;
   });
 
   let snipHtmlPath = path.join(__dirname, '../../dist/snip.html');
@@ -134,16 +208,32 @@ async function launchSnipper(mainWindow) {
   }
   snipWindow.loadFile(snipHtmlPath);
 
-  snipWindow.once('ready-to-show', () => {
+  let didShow = false;
+  let didSendInit = false;
+  const sendInitPayload = () => {
+    if (didSendInit || !snipWindow || snipWindow.isDestroyed()) return;
+    if (snipWindow.webContents.isLoadingMainFrame()) return;
+    didSendInit = true;
+    try {
+      snipWindow.webContents.send('snip:init', { dataUrl: captureDataUrl, sourceId: targetSourceId });
+    } catch (_) {}
+  };
+
+  const showOverlay = () => {
+    if (didShow || !snipWindow || snipWindow.isDestroyed()) return;
+    didShow = true;
     try {
       snipWindow.setBounds({ x, y, width, height });
       snipWindow.setAlwaysOnTop(true, 'screen-saver');
+      if (typeof snipWindow.moveTop === 'function') snipWindow.moveTop();
       snipWindow.show();
       snipWindow.focus();
 
-      // Register native Escape hook
+      // Register native Escape failsafe (ignored while recording)
       try {
+        unregisterEscapeShortcut();
         globalShortcut.register('Escape', () => {
+          if (activeRecordingMode) return;
           cleanup();
           if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.show();
@@ -152,46 +242,49 @@ async function launchSnipper(mainWindow) {
         });
       } catch (_) {}
 
-      snipWindow.webContents.send('snip:init', { dataUrl: captureDataUrl, sourceId: targetSourceId });
+      sendInitPayload();
     } catch (err) {
-      console.error('[Snipper Error] Failed during ready-to-show:', err);
+      console.error('[Snipper Error] Failed during showOverlay:', err);
       cleanup();
       if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.show();
         mainWindow.focus();
       }
     }
+  };
+
+  snipWindow.once('ready-to-show', showOverlay);
+  snipWindow.webContents.once('did-finish-load', () => {
+    showOverlay();
+    sendInitPayload();
   });
+  // Failsafe if ready-to-show is delayed on a transparent window after Windows sleep/GPU reset
+  const showFallbackTimer = setTimeout(showOverlay, 1200);
 
   // 5. Handle Snipping Actions & Cleanup
+  let cleanedUp = false;
   const cleanup = () => {
-    unregisterEscape();
+    if (cleanedUp) return;
+    cleanedUp = true;
+    activeCleanup = null;
+    activeRecordingMode = false;
+    isLaunching = false;
+    launchStartedAt = 0;
+    clearTimeout(showFallbackTimer);
+    unregisterEscapeShortcut();
     if (snipWindow && !snipWindow.isDestroyed()) {
       try {
         snipWindow.destroy();
       } catch (_) {}
-      snipWindow = null;
     }
-    ipcMain.removeHandler('snip:getInitData');
-    ipcMain.removeAllListeners('snip:recordMode');
-    ipcMain.removeAllListeners('snip:previewMode');
-    ipcMain.removeHandler('snip:upload');
-    ipcMain.removeHandler('snip:saveVideo');
-    ipcMain.removeHandler('snip:saveGif');
-    ipcMain.removeHandler('snip:extractText');
-    ipcMain.removeHandler('snip:saveImageAs');
-    ipcMain.removeHandler('snip:quickSave');
-    ipcMain.removeHandler('snip:showItemInFolder');
-    ipcMain.removeHandler('snip:getDefaultFolder');
-    ipcMain.removeAllListeners('snip:completeSave');
-    ipcMain.removeAllListeners('snip:done');
-    ipcMain.removeAllListeners('snip:copy');
-    ipcMain.removeAllListeners('snip:pin');
-    ipcMain.removeAllListeners('snip:cancel');
-    ipcMain.removeAllListeners('snip:finishUpload');
-    ipcMain.removeAllListeners('snip:openExternal');
-    ipcMain.removeAllListeners('snip:copyText');
+    snipWindow = null;
+    clearSnipIpc();
   };
+  activeCleanup = cleanup;
+
+  snipWindow.on('closed', () => {
+    cleanup();
+  });
 
   // Immediate failsafes if window ever hangs or loses responsiveness
   snipWindow.on('unresponsive', () => {
@@ -204,16 +297,6 @@ async function launchSnipper(mainWindow) {
   });
 
   snipWindow.webContents.on('render-process-gone', () => {
-    cleanup();
-    if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
-    }
-  });
-
-  // Auto-close if snipWindow loses focus so it never stays stuck
-  snipWindow.on('blur', () => {
-    if (recordingMode) return;
     cleanup();
     if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
@@ -261,7 +344,11 @@ async function launchSnipper(mainWindow) {
       const isMp4 = defaultName.endsWith('.mp4');
       const ext = isMp4 ? 'mp4' : 'webm';
 
-      const { canceled, filePath } = await dialog.showSaveDialog({
+      if (snipWindow && !snipWindow.isDestroyed()) {
+        snipWindow.setAlwaysOnTop(false);
+      }
+
+      const { canceled, filePath } = await dialog.showSaveDialog(snipWindow || mainWindow, {
         title: 'Ekran Kaydını Kaydet',
         defaultPath: defaultName,
         filters: [
@@ -270,6 +357,10 @@ async function launchSnipper(mainWindow) {
           { name: 'Tüm Dosyalar', extensions: ['*'] }
         ]
       });
+
+      if (snipWindow && !snipWindow.isDestroyed()) {
+        snipWindow.setAlwaysOnTop(true, 'screen-saver');
+      }
 
       if (canceled || !filePath) return { success: false, canceled: true };
 
@@ -283,6 +374,9 @@ async function launchSnipper(mainWindow) {
       return { success: true, filePath };
     } catch (err) {
       console.error('saveVideo error:', err);
+      if (snipWindow && !snipWindow.isDestroyed()) {
+        snipWindow.setAlwaysOnTop(true, 'screen-saver');
+      }
       return { success: false, error: err.message };
     }
   });
@@ -292,7 +386,11 @@ async function launchSnipper(mainWindow) {
       const { dialog } = require('electron');
       const defaultName = params?.defaultName || `vuno_kayit_${Date.now()}.gif`;
 
-      const { canceled, filePath } = await dialog.showSaveDialog({
+      if (snipWindow && !snipWindow.isDestroyed()) {
+        snipWindow.setAlwaysOnTop(false);
+      }
+
+      const { canceled, filePath } = await dialog.showSaveDialog(snipWindow || mainWindow, {
         title: 'Animasyonlu GIF Olarak Kaydet',
         defaultPath: defaultName,
         filters: [
@@ -300,6 +398,10 @@ async function launchSnipper(mainWindow) {
           { name: 'Tüm Dosyalar', extensions: ['*'] }
         ]
       });
+
+      if (snipWindow && !snipWindow.isDestroyed()) {
+        snipWindow.setAlwaysOnTop(true, 'screen-saver');
+      }
 
       if (canceled || !filePath) return { success: false, canceled: true };
 
@@ -409,6 +511,10 @@ async function launchSnipper(mainWindow) {
         : dataUrl.replace(/^data:[^,]*,/, '');
       const buffer = Buffer.from(base64Data, 'base64');
       await fs.promises.writeFile(filePath, buffer);
+      try {
+        const img = nativeImage.createFromDataURL(dataUrl);
+        if (!img.isEmpty()) clipboard.writeImage(img);
+      } catch (_) {}
       return { success: true, filePath };
     } catch (err) {
       console.error('saveImageAs error:', err);
@@ -440,6 +546,10 @@ async function launchSnipper(mainWindow) {
         : dataUrl.replace(/^data:[^,]*,/, '');
       const buffer = Buffer.from(base64Data, 'base64');
       await fs.promises.writeFile(filePath, buffer);
+      try {
+        const img = nativeImage.createFromDataURL(dataUrl);
+        if (!img.isEmpty()) clipboard.writeImage(img);
+      } catch (_) {}
       return { success: true, filePath };
     } catch (err) {
       console.error('quickSave error:', err);
@@ -460,6 +570,10 @@ async function launchSnipper(mainWindow) {
   ipcMain.once('snip:completeSave', (_event, filePath) => {
     cleanup();
     if (mainWindow && !mainWindow.isDestroyed()) {
+      if (wasVisible) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
       if (filePath) {
         mainWindow.webContents.send('snip:saved', filePath);
       }
@@ -469,6 +583,10 @@ async function launchSnipper(mainWindow) {
   ipcMain.once('snip:finishUpload', (_event, url) => {
     cleanup();
     if (mainWindow && !mainWindow.isDestroyed()) {
+      if (wasVisible) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
       if (url) {
         mainWindow.webContents.send('snip:uploaded', url);
       }
@@ -528,8 +646,11 @@ async function launchSnipper(mainWindow) {
       } catch (_) {}
     }
 
-    // Do NOT show or focus mainWindow when user copies; keep it closed / hidden
     if (mainWindow && !mainWindow.isDestroyed()) {
+      if (wasVisible) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
       mainWindow.webContents.send('snip:copied');
     }
   });
@@ -541,25 +662,16 @@ async function launchSnipper(mainWindow) {
       mainWindow.focus();
     }
   });
-
-  snipWindow.on('closed', () => {
-    unregisterEscape();
-    snipWindow = null;
-  });
 }
 
 // Emergency failsafe: If ANY uncaught exception occurs anywhere in main process,
 // ensure the fullscreen snipWindow is immediately killed so Windows never locks up.
 process.on('uncaughtException', (err) => {
   console.error('[Snipper Emergency Failsafe] Uncaught exception:', err);
-  if (snipWindow && !snipWindow.isDestroyed()) {
-    try {
-      snipWindow.destroy();
-    } catch (_) {}
-    snipWindow = null;
-  }
+  forceCleanupSnipper();
 });
 
 module.exports = {
   launchSnipper,
+  forceCleanupSnipper,
 };

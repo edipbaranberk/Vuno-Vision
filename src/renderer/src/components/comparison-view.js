@@ -5,6 +5,8 @@
  * and safe individual Recycle Bin actions.
  */
 
+import { t, watchLanguage } from '../core/i18n.js';
+
 export class ComparisonView {
   /**
    * @param {HTMLElement} container 
@@ -34,32 +36,32 @@ export class ComparisonView {
     this.overlay.innerHTML = `
       <div class="comparison-header">
         <div class="comparison-title-box">
-          <div class="comparison-badge" id="comp-type-badge">Karşılaştırma</div>
-          <h3 class="comparison-title" id="comp-title">Yan Yana Karşılaştır</h3>
+          <div class="comparison-badge" id="comp-type-badge" data-i18n="cmp.badge">Karşılaştırma</div>
+          <h3 class="comparison-title" id="comp-title" data-i18n="cmp.title">Yan yana karşılaştır</h3>
           <span class="comparison-subtitle" id="comp-subtitle">2 görsel</span>
         </div>
         
         <div class="comparison-toolbar">
-          <button type="button" class="comp-tool-btn active" id="comp-sync-toggle" title="Zoom & Pan Senkronizasyonunu Aç/Kapat (S)">
+          <button type="button" class="comp-tool-btn active" id="comp-sync-toggle" data-i18n-title="cmp.syncTip" title="Yakınlaştırma ve kaydırmayı birlikte tut">
             <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><path d="M12 20v3l4-4-4-4v3a6 6 0 0 1-6-6h-2a8 8 0 0 0 8 8z"/></svg>
-            <span class="btn-text">Senkronize</span>
+            <span class="btn-text" data-i18n="cmp.sync">Senkron</span>
           </button>
           <div class="comp-divider"></div>
-          <button type="button" class="comp-tool-btn" id="comp-zoom-in" title="Yakınlaştır (+)">
+          <button type="button" class="comp-tool-btn" id="comp-zoom-in" data-i18n-title="hud.zoomIn" title="Yakınlaştır">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
           </button>
           <div class="comp-zoom-label" id="comp-zoom-label">100%</div>
-          <button type="button" class="comp-tool-btn" id="comp-zoom-out" title="Uzaklaştır (-)">
+          <button type="button" class="comp-tool-btn" id="comp-zoom-out" data-i18n-title="hud.zoomOut" title="Uzaklaştır">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
           </button>
-          <button type="button" class="comp-tool-btn" id="comp-fit" title="Pencereye Sığdır (0)">
+          <button type="button" class="comp-tool-btn" id="comp-fit" data-i18n-title="hud.fit" title="Pencereye sığdır">
             <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
           </button>
-          <button type="button" class="comp-tool-btn" id="comp-actual" title="Gerçek Boyut (%100 - 1)">
+          <button type="button" class="comp-tool-btn" id="comp-actual" data-i18n-title="hud.actual" title="Gerçek boyut">
             <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="2" r="2"/></svg>
           </button>
           <div class="comp-divider"></div>
-          <button type="button" class="comp-tool-btn comp-close-btn" id="comp-close" title="Kapat (ESC)">
+          <button type="button" class="comp-tool-btn comp-close-btn" id="comp-close" data-i18n-title="common.closeEsc" title="Kapat">
             <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -69,6 +71,7 @@ export class ComparisonView {
     `;
 
     this.container.appendChild(this.overlay);
+    watchLanguage(this.overlay);
 
     // Elements
     this.btnSync = this.overlay.querySelector('#comp-sync-toggle');
@@ -116,14 +119,14 @@ export class ComparisonView {
     this.overlay.style.display = 'flex';
 
     if (this.typeBadge) {
-      this.typeBadge.textContent = group.badgeText || 'Karşılaştırma';
+      this.typeBadge.textContent = group.badgeText || t('cmp.badge');
       this.typeBadge.className = `comparison-badge type-${group.type || 'exact'}`;
     }
     if (this.title) {
-      this.title.textContent = group.categoryTitle || 'Fotoğraf Karşılaştırma';
+      this.title.textContent = group.type === 'exact' ? t('sg.catExact') : group.type === 'visual' ? t('sg.catVisual') : group.type === 'similar' ? t('sg.catSimilar') : (group.categoryTitle || t('cmp.title'));
     }
     if (this.subtitle) {
-      this.subtitle.textContent = `${group.files.length} görsel yan yana inceleniyor`;
+      this.subtitle.textContent = t('cmp.count', { count: group.files.length });
     }
 
     this.stage.innerHTML = '';
@@ -144,7 +147,7 @@ export class ComparisonView {
         <div class="comp-panel-header">
           <div class="comp-header-info">
             <div class="comp-badges-row">
-              ${file.isRecommended ? `<span class="comp-best-badge" title="${file.recommendReason || 'En yüksek puan'}">★ Önerilen</span>` : ''}
+              ${file.isRecommended ? `<span class="comp-best-badge" title="${file.recommendReason || t('sg.bestScore')}">★ ${t('sg.recommended')}</span>` : ''}
               <span class="comp-ext-badge">${(file.ext || '').replace('.', '').toUpperCase()}</span>
             </div>
             <span class="comp-file-name" title="${file.path}">${file.name}</span>
@@ -155,10 +158,10 @@ export class ComparisonView {
             </div>
           </div>
           <div class="comp-panel-actions">
-            <button type="button" class="comp-action-btn btn-trash" title="Geri Dönüşüm Kutusuna Taşı">
+            <button type="button" class="comp-action-btn btn-trash" title="${t('sg.trashShort')}">
               <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             </button>
-            <button type="button" class="comp-action-btn btn-view" title="Bunu Görüntüleyicide Aç">
+            <button type="button" class="comp-action-btn btn-view" title="${t('sg.openViewer')}">
               <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>

@@ -414,71 +414,76 @@
       position: absolute;
       display: none;
       align-items: center;
-      gap: 12px;
-      padding: 8px 18px;
-      background: rgba(10, 15, 26, 0.98);
-      border: 1.5px solid rgba(239, 68, 68, 0.8);
+      gap: 10px;
+      padding: 6px 10px 6px 14px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 9999px;
-      backdrop-filter: blur(24px);
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85), 0 0 20px rgba(239, 68, 68, 0.35);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
       z-index: 130;
       color: #f1f5f9;
       font-size: 12px;
       font-weight: 600;
+      white-space: nowrap;
     }
 
     .rec-pulse-dot {
-      width: 10px;
-      height: 10px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: #ef4444;
+      flex-shrink: 0;
       animation: rec-pulse 0.9s infinite alternate ease-in-out;
     }
 
     @keyframes rec-pulse {
-      from { opacity: 0.3; transform: scale(0.85); box-shadow: 0 0 4px #ef4444; }
-      to { opacity: 1; transform: scale(1.2); box-shadow: 0 0 12px #ef4444; }
+      from { opacity: 0.35; transform: scale(0.9); box-shadow: 0 0 4px #ef4444; }
+      to { opacity: 1; transform: scale(1.15); box-shadow: 0 0 10px #ef4444; }
     }
 
     .rec-timer {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #38bdf8;
+      color: #e2e8f0;
       font-size: 12px;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
+      min-width: 38px;
     }
 
     .snip-btn-stop {
-      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      background: #ef4444;
       color: #ffffff;
-      padding: 6px 14px;
+      padding: 5px 12px;
       border-radius: 9999px;
       border: none;
-      font-size: 11px;
-      font-weight: 700;
+      font-size: 11.5px;
+      font-weight: 600;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 5px;
-      transition: all 0.15s ease;
+      white-space: nowrap;
+      transition: background 0.15s ease, transform 0.12s ease;
     }
 
     .snip-btn-stop:hover {
-      filter: brightness(1.2);
-      transform: scale(1.03);
+      background: #dc2626;
+      transform: translateY(-0.5px);
     }
 
     .rec-mic-btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
+      gap: 5px;
+      padding: 5px 10px;
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 9999px;
       color: #f1f5f9;
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 11.5px;
+      font-weight: 500;
       cursor: pointer;
+      white-space: nowrap;
       transition: all 0.15s ease;
     }
 
@@ -894,13 +899,12 @@
   <!-- Floating Recording Bar -->
   <div class="snip-recording-bar" id="recording-bar">
     <div class="rec-pulse-dot"></div>
-    <span class="rec-label">KAYDEDİLİYOR</span>
     <span class="rec-timer" id="rec-timer">00:00</span>
     <button type="button" class="rec-mic-btn active" id="btn-toggle-mic" title="Mikrofon Aç / Kapat">
-      <span id="mic-icon">🎙️</span> <span id="mic-label">Mikrofon Açık</span>
+      <span id="mic-icon">🎙️</span> <span id="mic-label">Mikrofon</span>
     </button>
     <button type="button" class="snip-btn-stop" id="btn-stop-rec" title="Kaydı Bitir">
-      <span>⏹️ Kaydı Bitir</span>
+      <span>Bitir</span>
     </button>
     <button type="button" class="snip-btn snip-btn-cancel" id="btn-cancel-rec" title="İptal">&times;</button>
   </div>
@@ -920,6 +924,13 @@
       </div>
       <div class="video-preview-info" id="video-preview-info">
         0.0 MB • 00:00 • 1920x1080 • Sesli Kayıt
+      </div>
+      <div class="video-trim-row" id="video-trim-row" style="display:none;align-items:center;gap:10px;padding:6px 14px;background:rgba(255,255,255,0.04);border-radius:10px;margin:0 16px 8px;font-size:11.5px;color:#cbd5e1;">
+        <span>Başlangıç: <b id="trim-start-lbl">0.0s</b></span>
+        <input type="range" id="trim-start" min="0" max="10" step="0.1" value="0" style="flex:1;accent-color:#38bdf8;" />
+        <span>Bitiş: <b id="trim-end-lbl">0.0s</b></span>
+        <input type="range" id="trim-end" min="0" max="10" step="0.1" value="10" style="flex:1;accent-color:#38bdf8;" />
+        <button type="button" class="snip-btn snip-btn-secondary" id="btn-video-trim" style="padding:4px 10px;">✂️ Kırp</button>
       </div>
       <div class="video-preview-actions">
         <button type="button" class="snip-btn snip-btn-confirm" id="btn-video-save">
@@ -955,6 +966,24 @@
     const btnQuickSave = document.getElementById('btn-quick-save');
     const btnSaveAs = document.getElementById('btn-save-as');
     const btnUpload = document.getElementById('btn-upload');
+    const VUNO_EN = localStorage.getItem('vuno_language') === 'en';
+    const L = (tr, en) => (VUNO_EN ? en : tr);
+    const setSnipLabel = (btn, text, title) => {
+      if (!btn || !VUNO_EN) return;
+      const span = btn.querySelector('span');
+      if (span) span.textContent = text;
+      if (title) btn.title = title;
+    };
+    setSnipLabel(btnOcr, 'Copy text', 'Copy text from the screen');
+    setSnipLabel(btnQuickSave, 'Save', 'Save to the folder chosen in Settings');
+    setSnipLabel(btnSaveAs, 'Save as', 'Save as (Ctrl+S)');
+    setSnipLabel(document.getElementById('btn-record'), 'Record screen', 'Record the selected area');
+    setSnipLabel(document.getElementById('btn-pin'), 'Pin', 'Pin on the desktop');
+    setSnipLabel(btnUpload, 'Quick upload', 'Quick upload and copy the link');
+    setSnipLabel(document.getElementById('btn-video-save'), 'Save video', 'Save the recording');
+    setSnipLabel(document.getElementById('btn-video-gif'), 'Save as GIF', 'Save the recording as a GIF');
+    setSnipLabel(document.getElementById('btn-video-upload'), 'Quick upload', 'Quick upload and copy the link');
+    setSnipLabel(document.getElementById('btn-video-pin'), 'Pin', 'Pin on the desktop');
     const btnCancel = document.getElementById('btn-cancel');
     const btnVideoGif = document.getElementById('btn-video-gif');
     const btnAnnotUndo = document.getElementById('btn-annot-undo');
@@ -1309,19 +1338,25 @@
       }
     }
 
+    let lastAppliedDataUrl = null;
     function applyInitData(data) {
       try {
         resizeCanvas();
         const dataUrl = typeof data === 'string' ? data : data?.dataUrl;
-        screenSourceId = data?.sourceId || null;
+        screenSourceId = data?.sourceId || screenSourceId || null;
+
+        if (dataUrl && dataUrl === lastAppliedDataUrl && screenImg) {
+          return;
+        }
 
         if (!dataUrl || dataUrl.length < 100) {
-          if (screenSourceId) {
+          if (screenSourceId && !screenImg) {
             freezeScreenFromLiveSource(screenSourceId);
           }
           return;
         }
 
+        lastAppliedDataUrl = dataUrl;
         screenImg = new Image();
         screenImg.onload = () => {
           resizeCanvas();
@@ -1734,7 +1769,7 @@
       btnToggleMic.classList.toggle('active', isMicEnabled);
       btnToggleMic.classList.toggle('muted', !isMicEnabled);
       if (micIcon) micIcon.textContent = isMicEnabled ? '🎙️' : '🔇';
-      if (micLabel) micLabel.textContent = isMicEnabled ? 'Mikrofon Açık' : 'Mikrofon Kapalı';
+      if (micLabel) micLabel.textContent = isMicEnabled ? 'Mikrofon' : 'Sessiz';
       if (recMicStream) {
         recMicStream.getAudioTracks().forEach(t => { t.enabled = isMicEnabled; });
       }
@@ -1771,7 +1806,7 @@
       recordingBar.style.display = 'flex';
       recordingBar.style.top = '8px';
       recordingBar.style.left = '8px';
-      window.electronSnip?.recordMode?.({ left: rLeft - 8, top: rTop - 8, width: 420, height: 60 });
+      window.electronSnip?.recordMode?.({ left: rLeft - 8, top: rTop - 8, width: 380, height: 68 });
 
       recStartTime = Date.now();
       recTimer.textContent = '00:00';
@@ -1856,6 +1891,10 @@
         await new Promise(r => setTimeout(r, 25));
       }
 
+      try {
+        recCropCtx.drawImage(recVideoElem, sx, sy, sw, sh, 0, 0, sw, sh);
+      } catch (_) {}
+
       let isLooping = true;
       const onFrame = () => {
         if (!isLooping || !isRecording) return;
@@ -1869,17 +1908,25 @@
       const cropStream = recCropCanvas.captureStream(60);
       audioTracks.forEach(t => cropStream.addTrack(t));
 
-      // Prioritize universally compatible MP4 (H.264/AAC or H.264/Opus) so VLC, Windows Media, QuickTime & mobile open it natively
+      // Windows H.264 (avc1) MFT encoder fails silently on narrow/thin strips (< 160px).
+      // Use VP9/VP8 WebM for thin regions like top bars; otherwise prioritize MP4 (H.264).
       let selectedMime = '';
-      const preferredMimes = [
-        'video/mp4;codecs=avc1,mp4a.40.2',
-        'video/mp4;codecs=avc1,opus',
-        'video/mp4;codecs=avc1',
-        'video/mp4',
-        'video/webm;codecs=vp9,opus',
-        'video/webm;codecs=vp8,opus',
-        'video/webm'
-      ];
+      const isThinStrip = sw < 160 || sh < 160;
+      const preferredMimes = isThinStrip
+        ? [
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/webm'
+          ]
+        : [
+            'video/mp4;codecs=avc1,mp4a.40.2',
+            'video/mp4;codecs=avc1,opus',
+            'video/mp4;codecs=avc1',
+            'video/mp4',
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/webm'
+          ];
       for (const m of preferredMimes) {
         if (MediaRecorder.isTypeSupported(m)) {
           selectedMime = m;
@@ -1915,7 +1962,7 @@
         currentVideoDataUrl = URL.createObjectURL(currentVideoBlob);
 
         recordingBar.style.display = 'none';
-        btnStopRec.innerHTML = '<span>⏹️ Kaydı Bitir</span>';
+        btnStopRec.innerHTML = '<span>Bitir</span>';
 
         // Restore the fullscreen overlay (it was shrunk to the HUD while recording)
         window.electronSnip?.previewMode?.();
@@ -1973,6 +2020,7 @@
 
       btnStopRec.innerHTML = '<span class="snip-spinner"></span><span>İşleniyor...</span>';
       if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.requestData(); } catch (_) {}
         mediaRecorder.stop();
       }
     }
@@ -1991,6 +2039,109 @@
       }
       recordingBar.style.display = 'none';
       cancelSnip();
+    });
+
+    // Save Video
+    const trimRow = document.getElementById('video-trim-row');
+    const trimStartEl = document.getElementById('trim-start');
+    const trimEndEl = document.getElementById('trim-end');
+    const trimStartLbl = document.getElementById('trim-start-lbl');
+    const trimEndLbl = document.getElementById('trim-end-lbl');
+    const btnVideoTrim = document.getElementById('btn-video-trim');
+
+    const syncTrimBounds = () => {
+      const dur = videoPreviewPlayer?.duration;
+      if (!Number.isFinite(dur) || dur <= 0.3) return;
+      trimRow.style.display = 'flex';
+      trimStartEl.max = dur.toFixed(1);
+      trimEndEl.max = dur.toFixed(1);
+      trimStartEl.value = '0';
+      trimEndEl.value = dur.toFixed(1);
+      trimStartLbl.textContent = '0.0s';
+      trimEndLbl.textContent = `${dur.toFixed(1)}s`;
+    };
+    videoPreviewPlayer?.addEventListener('loadedmetadata', syncTrimBounds);
+    videoPreviewPlayer?.addEventListener('durationchange', syncTrimBounds);
+
+    trimStartEl?.addEventListener('input', () => {
+      const s = parseFloat(trimStartEl.value);
+      const e = parseFloat(trimEndEl.value);
+      if (s >= e - 0.2) trimStartEl.value = Math.max(0, e - 0.2).toFixed(1);
+      trimStartLbl.textContent = `${parseFloat(trimStartEl.value).toFixed(1)}s`;
+      if (videoPreviewPlayer) videoPreviewPlayer.currentTime = parseFloat(trimStartEl.value);
+    });
+
+    trimEndEl?.addEventListener('input', () => {
+      const s = parseFloat(trimStartEl.value);
+      const e = parseFloat(trimEndEl.value);
+      if (e <= s + 0.2) trimEndEl.value = Math.min(parseFloat(trimEndEl.max), s + 0.2).toFixed(1);
+      trimEndLbl.textContent = `${parseFloat(trimEndEl.value).toFixed(1)}s`;
+    });
+
+    btnVideoTrim?.addEventListener('click', async () => {
+      if (!currentVideoDataUrl || !videoPreviewPlayer) return;
+      const startSec = parseFloat(trimStartEl.value) || 0;
+      const endSec = parseFloat(trimEndEl.value) || videoPreviewPlayer.duration || 0;
+      if (endSec - startSec < 0.2) return;
+
+      btnVideoTrim.disabled = true;
+      btnVideoTrim.textContent = 'Kırpılıyor...';
+      try {
+        const tempVid = document.createElement('video');
+        tempVid.src = currentVideoDataUrl;
+        tempVid.muted = false;
+        tempVid.playsInline = true;
+        await new Promise((res) => tempVid.addEventListener('loadeddata', res, { once: true }));
+
+        const w = tempVid.videoWidth || currentVideoDim.w || 640;
+        const h = tempVid.videoHeight || currentVideoDim.h || 360;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const cCtx = c.getContext('2d');
+        const stream = c.captureStream(30);
+        try {
+          const vidStream = tempVid.captureStream ? tempVid.captureStream() : null;
+          vidStream?.getAudioTracks?.().forEach((t) => stream.addTrack(t));
+        } catch (_) {}
+
+        const chunks = [];
+        const mr = new MediaRecorder(stream, { mimeType: currentVideoMime, videoBitsPerSecond: 3500000 });
+        mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        const stopped = new Promise((res) => { mr.onstop = res; });
+
+        tempVid.currentTime = startSec;
+        await new Promise((res) => tempVid.addEventListener('seeked', res, { once: true }));
+        let active = true;
+        const pump = () => {
+          if (!active) return;
+          cCtx.drawImage(tempVid, 0, 0, w, h);
+          if (tempVid.currentTime >= endSec || tempVid.ended) {
+            active = false;
+            try { mr.requestData(); } catch (_) {}
+            mr.stop();
+            tempVid.pause();
+            return;
+          }
+          requestAnimationFrame(pump);
+        };
+        mr.start(250);
+        await tempVid.play();
+        requestAnimationFrame(pump);
+        await stopped;
+
+        currentVideoBlob = new Blob(chunks, { type: currentVideoMime });
+        if (currentVideoDataUrl) URL.revokeObjectURL(currentVideoDataUrl);
+        currentVideoDataUrl = URL.createObjectURL(currentVideoBlob);
+        videoPreviewPlayer.src = currentVideoDataUrl;
+        videoPreviewPlayer.load();
+        const sizeMb = (currentVideoBlob.size / 1024 / 1024).toFixed(2);
+        const durSec = Math.max(1, Math.round(endSec - startSec));
+        videoPreviewInfo.textContent = `${sizeMb} MB • 00:${String(durSec).padStart(2, '0')} • ${w}×${h} • Kırpıldı`;
+      } finally {
+        btnVideoTrim.disabled = false;
+        btnVideoTrim.textContent = '✂️ Kırp';
+      }
     });
 
     // Save Video
@@ -2040,7 +2191,7 @@
     btnVideoUpload?.addEventListener('click', async () => {
       if (!currentVideoBlob) return;
       btnVideoUpload.disabled = true;
-      btnVideoUpload.innerHTML = '<span class="snip-spinner"></span><span>Yükleniyor...</span>';
+      btnVideoUpload.innerHTML = `<span class="snip-spinner"></span><span>${L('Yükleniyor...', 'Uploading...')}</span>`;
 
       const isMp4 = currentVideoMime.includes('mp4');
       const filename = `kayit_${Date.now()}.${isMp4 ? 'mp4' : 'webm'}`;
@@ -2054,12 +2205,12 @@
           } else {
             alert('Video Yükleme Başarısız: ' + (res?.error || 'Bilinmeyen sunucu hatası'));
             btnVideoUpload.disabled = false;
-            btnVideoUpload.innerHTML = '<span>☁️ Hızlı Yükle</span>';
+            btnVideoUpload.innerHTML = `<span>${L('☁️ Hızlı Yükle', '☁️ Quick upload')}</span>`;
           }
         } catch (err) {
           alert('Video Yükleme Hatası: ' + (err?.message || err));
           btnVideoUpload.disabled = false;
-          btnVideoUpload.innerHTML = '<span>☁️ Hızlı Yükle</span>';
+          btnVideoUpload.innerHTML = `<span>${L('☁️ Hızlı Yükle', '☁️ Quick upload')}</span>`;
         }
       };
       reader.readAsDataURL(currentVideoBlob);
@@ -2079,7 +2230,6 @@
           isVideo: true
         });
         videoPreviewModal.style.display = 'none';
-        cancelSnip();
       };
       reader.readAsDataURL(currentVideoBlob);
     });
@@ -2321,14 +2471,14 @@
 
       if (btnUpload) {
         btnUpload.disabled = true;
-        btnUpload.innerHTML = '<span class="snip-spinner"></span><span>Yükleniyor...</span>';
+        btnUpload.innerHTML = `<span class="snip-spinner"></span><span>${L('Yükleniyor...', 'Uploading...')}</span>`;
       }
 
       try {
         const res = await window.electronSnip?.upload(result);
         if (res && res.success) {
           if (btnUpload) {
-            btnUpload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Link Kopyalandı!</span>';
+            btnUpload.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>${L('Link Kopyalandı!', 'Link copied!')}</span>`;
           }
           showUploadSuccessToast(res.url, false);
         } else {
@@ -2336,14 +2486,14 @@
           alert('Görsel Yükleme Başarısız: ' + errMsg);
           if (btnUpload) {
             btnUpload.disabled = false;
-            btnUpload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 13 12 7 9 10"/><polyline points="12 7 15 10"/></svg><span>Hızlı Yükle</span>';
+            btnUpload.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 13 12 7 9 10"/><polyline points="12 7 15 10"/></svg><span>${L('Hızlı Yükle', 'Quick upload')}</span>`;
           }
         }
       } catch (err) {
         alert('Görsel Yükleme Hatası: ' + err.message);
         if (btnUpload) {
           btnUpload.disabled = false;
-          btnUpload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 13 12 7 9 10"/><polyline points="12 7 15 10"/></svg><span>Hızlı Yükle</span>';
+          btnUpload.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 13 12 7 9 10"/><polyline points="12 7 15 10"/></svg><span>${L('Hızlı Yükle', 'Quick upload')}</span>`;
         }
       }
     }
@@ -2410,7 +2560,6 @@
         });
 
         if (res && res.success && res.filePath) {
-          try { window.electronSnip?.copy(result); } catch (_) {}
           if (btnSaveAs) {
             btnSaveAs.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Kaydedildi!</span>';
           }
@@ -2459,7 +2608,6 @@
         });
 
         if (res && res.success && res.filePath) {
-          try { window.electronSnip?.copy(result); } catch (_) {}
           if (btnQuickSave) {
             btnQuickSave.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Kaydedildi!</span>';
           }
@@ -2601,11 +2749,6 @@
         e.preventDefault();
         quickSaveSnip();
       }
-    });
-
-    window.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      cancelSnip();
     });
 
     window.addEventListener('error', (err) => {

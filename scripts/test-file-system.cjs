@@ -1,6 +1,6 @@
 const path = require('path');
 const assert = require('assert');
-const { isSupportedExtension, inspectFile, scanDirectory, parseArgv } = require('../src/main/file-system.cjs');
+const { isSupportedExtension, isVideoExtension, inspectFile, scanDirectory, parseArgv, partitionExistingFiles, pickSurvivorPath, isPathInsideDirectory } = require('../src/main/file-system.cjs');
 
 async function runTests() {
   console.log('🧪 Starting File System & Argv Integration Tests...\n');
@@ -15,6 +15,12 @@ async function runTests() {
   assert.strictEqual(isSupportedExtension('.avif'), true);
   assert.strictEqual(isSupportedExtension('.gif'), true);
   assert.strictEqual(isSupportedExtension('.GIF'), true);
+  assert.strictEqual(isSupportedExtension('.mp4'), true);
+  assert.strictEqual(isSupportedExtension('.WEBM'), true);
+  assert.strictEqual(isSupportedExtension('.mov'), true);
+  assert.strictEqual(isVideoExtension('.mp4'), true);
+  assert.strictEqual(isVideoExtension('.MOV'), true);
+  assert.strictEqual(isVideoExtension('.jpg'), false);
   assert.strictEqual(isSupportedExtension('.txt'), false);
   assert.strictEqual(isSupportedExtension(''), false);
   console.log('  ✓ Extension tests passed.');
@@ -80,6 +86,34 @@ async function runTests() {
   const parsed3 = parseArgv(mockArgvEmpty);
   assert.strictEqual(parsed3, null);
   console.log('  ✓ Argv parsing verified.');
+
+  // Test 7: Drop deleted gallery entries and keep a neighbor
+  console.log('\nTest 7: Missing gallery entries are pruned...');
+  const ghostPath = path.join(fixturesDir, 'ghost_image_999.png');
+  const aliveFiles = [
+    { name: 'photo_01.png', path: validPath },
+    { name: 'ghost_image_999.png', path: ghostPath },
+    { name: 'photo_02.jpg', path: path.join(fixturesDir, 'photo_02.jpg') },
+  ];
+  const remaining = await partitionExistingFiles(aliveFiles);
+  assert.strictEqual(remaining.length, 2, 'Deleted file is removed from the gallery list');
+  assert.ok(remaining.every((file) => file.path !== ghostPath));
+
+  const nextSurvivor = pickSurvivorPath(aliveFiles, remaining.map((file) => file.path), 1, 1);
+  assert.strictEqual(nextSurvivor, path.join(fixturesDir, 'photo_02.jpg'));
+
+  const prevSurvivor = pickSurvivorPath(aliveFiles, remaining.map((file) => file.path), 1, -1);
+  assert.strictEqual(prevSurvivor, validPath);
+  console.log('  ✓ Missing file pruned; next and previous neighbors resolve.');
+
+  // Test 8: Authorized folder prefix must not swallow a sibling directory
+  console.log('\nTest 8: Directory boundary check...');
+  const inside = path.join(fixturesDir, 'photo_01.png');
+  const sibling = fixturesDir + '-private' + path.sep + 'secret.png';
+  assert.strictEqual(isPathInsideDirectory(inside, fixturesDir), true);
+  assert.strictEqual(isPathInsideDirectory(sibling, fixturesDir), false);
+  assert.strictEqual(isPathInsideDirectory(fixturesDir, fixturesDir), true);
+  console.log('  ✓ Sibling folder with a shared prefix is rejected.');
 
   console.log('\n🎉 ALL FILE SYSTEM & ARGV TESTS PASSED SUCCESSFULLY!\n');
 }

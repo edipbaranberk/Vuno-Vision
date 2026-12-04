@@ -11,6 +11,7 @@
  */
 
 import { SIMILARITY_CONFIG } from './similarity-config.js';
+import { t } from './i18n.js';
 
 export class BestShotScorer {
   /**
@@ -28,7 +29,7 @@ export class BestShotScorer {
         recommendedPath: groupFiles[0].path,
         recommendedIndex: 0,
         score: 1.0,
-        reason: 'Gruptaki tek fotoğraf',
+        reason: t('shot.only'),
         details: new Map([[groupFiles[0].path, { totalScore: 1.0 }]]),
       };
     }
@@ -104,19 +105,19 @@ export class BestShotScorer {
         // Construct descriptive rationale
         const reasons = [];
         if (resScore >= 0.95 && maxPixels > 1000000) {
-          reasons.push(`${(pixels / 1000000).toFixed(1)} MP Yüksek Çözünürlük`);
+          reasons.push(t('shot.mp', { mp: (pixels / 1000000).toFixed(1) }));
         }
         if (sharpScore >= 0.85) {
-          reasons.push('Yüksek Netlik & Detay');
+          reasons.push(t('shot.sharp'));
         }
         if (sizeScore >= 0.90) {
-          reasons.push('Daha Az Sıkıştırma Kaybı');
+          reasons.push(t('shot.compress'));
         }
         if (file.hasExif) {
-          reasons.push('Orijinal EXIF Bilgisi');
+          reasons.push(t('shot.exif'));
         }
         if (fmtScore >= 0.95) {
-          reasons.push('Kayıpsız / Modern Format');
+          reasons.push(t('shot.format'));
         }
         bestReasons = reasons;
       }
@@ -125,7 +126,7 @@ export class BestShotScorer {
     const recommended = groupFiles[recommendedIdx];
     const summaryReason = bestReasons.length > 0 
       ? bestReasons.slice(0, 2).join(' • ')
-      : 'En Yüksek Genel Kalite Puanı';
+      : t('shot.best');
 
     return {
       recommendedPath: recommended.path,

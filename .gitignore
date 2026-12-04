@@ -10,6 +10,7 @@ release/
 build/*
 !build/icon.ico
 !build/icon.png
+!build/installer.nsh
 out/
 
 # Environment variables
@@ -45,3 +46,4 @@ desktop.ini
 # Temporary files
 *.tmp
 *.temp
+publish/ai-pack-cache/

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Supported export extensions whitelist
-const ALLOWED_EXPORT_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const ALLOWED_EXPORT_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
 
 // Format to default extension mapping
 const FORMAT_DEFAULT_EXT = {
@@ -11,6 +11,7 @@ const FORMAT_DEFAULT_EXT = {
   jpg: '.jpg',
   png: '.png',
   webp: '.webp',
+  pdf: '.pdf',
 };
 
 // Disallowed dangerous/executable/script extensions
@@ -111,26 +112,30 @@ function validateExportPath(targetPath, originalPath, format) {
  * @param {object} options 
  */
 async function handleShowSaveDialog(parentWindow, options = {}) {
-  const { defaultPath, format = 'jpeg' } = options;
+  const { defaultPath, format = 'jpeg', title, filters: customFilters } = options;
 
-  const filters = [
-    { name: 'JPEG Görseli (*.jpg, *.jpeg)', extensions: ['jpg', 'jpeg'] },
-    { name: 'PNG Görseli (*.png)', extensions: ['png'] },
-    { name: 'WebP Görseli (*.webp)', extensions: ['webp'] },
-  ];
+  const filters = Array.isArray(customFilters) && customFilters.length > 0
+    ? customFilters
+    : [
+        { name: 'JPEG Görseli (*.jpg, *.jpeg)', extensions: ['jpg', 'jpeg'] },
+        { name: 'PNG Görseli (*.png)', extensions: ['png'] },
+        { name: 'WebP Görseli (*.webp)', extensions: ['webp'] },
+      ];
 
-  // Reorder filters so selected format is default
-  const fmt = format.toLowerCase();
-  if (fmt === 'png') {
-    const [pngFilter] = filters.splice(1, 1);
-    filters.unshift(pngFilter);
-  } else if (fmt === 'webp') {
-    const [webpFilter] = filters.splice(2, 1);
-    filters.unshift(webpFilter);
+  if (!customFilters) {
+    // Reorder filters so selected format is default
+    const fmt = format.toLowerCase();
+    if (fmt === 'png') {
+      const [pngFilter] = filters.splice(1, 1);
+      filters.unshift(pngFilter);
+    } else if (fmt === 'webp') {
+      const [webpFilter] = filters.splice(2, 1);
+      filters.unshift(webpFilter);
+    }
   }
 
   const result = await dialog.showSaveDialog(parentWindow, {
-    title: 'Görseli Farklı Kaydet',
+    title: title || 'Görseli Farklı Kaydet',
     defaultPath: defaultPath || 'photo_edited.jpg',
     filters,
     properties: ['showOverwriteConfirmation', 'createDirectory'],
@@ -148,7 +153,14 @@ async function handleShowSaveDialog(parentWindow, options = {}) {
  * @returns {Promise<{ success: boolean, savedPath?: string, size?: number, error?: string }>}
  */
 async function handleSaveExportedFile(params) {
-  const { filePath, originalPath, buffer, format = 'jpeg' } = params || {};
+  const p = params || {};
+  const filePath = p.filePath || p.targetPath;
+  const originalPath = p.originalPath;
+  const format = p.format || (filePath && String(filePath).toLowerCase().endsWith('.png') ? 'png' : 'jpeg');
+  let buffer = p.buffer;
+  if (!buffer && typeof p.base64Data === 'string') {
+    buffer = Buffer.from(p.base64Data, 'base64');
+  }
 
   const validation = validateExportPath(filePath, originalPath, format);
   if (!validation.valid) {

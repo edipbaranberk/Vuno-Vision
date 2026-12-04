@@ -3,6 +3,8 @@
  * Provides interactive on-canvas text selection, word highlighting,
  * full text drawer, and 1-click clipboard copying.
  */
+import { t, watchLanguage } from '../core/i18n.js';
+
 export class LiveTextOverlay {
   constructor({ viewport, api, onToast }) {
     this.viewport = viewport;
@@ -28,6 +30,8 @@ export class LiveTextOverlay {
     };
 
     this.initDOM();
+    watchLanguage(this.drawer);
+    watchLanguage(this.scanningPill);
   }
 
   initDOM() {
@@ -42,7 +46,7 @@ export class LiveTextOverlay {
     this.scanningPill.className = 'live-text-scanning';
     this.scanningPill.innerHTML = `
       <div class="live-text-pulse"></div>
-      <span>Metin Algılanıyor (Windows OCR)...</span>
+      <span data-i18n="ocr.scanning">Metin aranıyor...</span>
     `;
     this.scanningPill.style.display = 'none';
 
@@ -55,7 +59,7 @@ export class LiveTextOverlay {
       <div class="live-text-drawer-header">
         <div class="live-text-title">
           <svg viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
-          <span>Canlı Metin (OCR)</span>
+          <span data-i18n="ocr.title">Canlı metin</span>
           <span class="live-text-badge" id="live-text-count">0 Kelime</span>
         </div>
         <button class="live-text-close-btn" id="live-text-close" title="Kapat (ESC)">
@@ -66,7 +70,7 @@ export class LiveTextOverlay {
       <div class="live-text-actions">
         <button class="live-text-copy-btn" id="live-text-copy-all">
           <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          <span>Tüm Metni Kopyala</span>
+          <span data-i18n="ocr.copyAll">Tüm metni kopyala</span>
         </button>
       </div>
     `;
@@ -146,7 +150,7 @@ export class LiveTextOverlay {
       this.currentData = res;
 
       if (!res.lines || res.lines.length === 0 || !res.text || res.text.trim().length === 0) {
-        if (this.onToast) this.onToast('Görselde metin bulunamadı.');
+        if (this.onToast) this.onToast(t('ocr.none'));
         this.close();
         return;
       }
@@ -157,14 +161,14 @@ export class LiveTextOverlay {
 
       if (this.onToast) {
         const count = res.lines.reduce((acc, l) => acc + (l.words ? l.words.length : 0), 0);
-        this.onToast(`${count} kelime tespit edildi. Tıklayarak kopyalayabilirsiniz.`);
+        this.onToast(t('ocr.found', { count }));
       }
 
     } catch (err) {
       this.scanningPill.style.display = 'none';
       this.isScanning = false;
       this.close();
-      if (this.onToast) this.onToast(err.message || 'OCR sırasında hata oluştu.');
+      if (this.onToast) this.onToast(err.message || t('ocr.error'));
     }
   }
 
@@ -186,7 +190,7 @@ export class LiveTextOverlay {
         el.dataset.y = word.box.y;
         el.dataset.w = word.box.width;
         el.dataset.h = word.box.height;
-        el.title = `"${word.text}" - Kopyalamak için tıklayın`;
+        el.title = word.text;
 
         el.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -242,17 +246,17 @@ export class LiveTextOverlay {
         const lineEl = document.createElement('div');
         lineEl.className = 'live-text-line-item';
         lineEl.textContent = l.text;
-        lineEl.title = 'Satırı kopyalamak için çift tıklayın';
+        lineEl.title = l.text;
         lineEl.addEventListener('dblclick', () => {
           navigator.clipboard.writeText(l.text);
-          if (this.onToast) this.onToast(`Satır kopyalandı: "${l.text.slice(0, 20)}..."`);
+          if (this.onToast) this.onToast(t('ocr.lineCopied', { text: l.text.slice(0, 40) }));
         });
         contentEl.appendChild(lineEl);
       });
     }
 
     if (countEl) {
-      countEl.textContent = `${totalWords} Kelime`;
+      countEl.textContent = t('ocr.words', { count: totalWords });
     }
 
     this.drawer.style.display = 'flex';
@@ -268,9 +272,9 @@ export class LiveTextOverlay {
         el.classList.add('copied');
         setTimeout(() => el.classList.remove('copied'), 800);
       }
-      if (this.onToast) this.onToast(`Kopyalandı: "${text}"`);
+      if (this.onToast) this.onToast(t('ocr.copied', { text }));
     } catch (_) {
-      if (this.onToast) this.onToast(`Panoya kopyalanamadı: ${text}`);
+      if (this.onToast) this.onToast(t('ocr.copyFailed'));
     }
   }
 
@@ -281,9 +285,9 @@ export class LiveTextOverlay {
     if (!this.currentData || !this.currentData.text) return;
     try {
       await navigator.clipboard.writeText(this.currentData.text);
-      if (this.onToast) this.onToast('Tüm metin panoya kopyalandı! ✓');
+      if (this.onToast) this.onToast(t('ocr.allCopied'));
     } catch (_) {
-      if (this.onToast) this.onToast('Panoya kopyalama başarısız oldu.');
+      if (this.onToast) this.onToast(t('ocr.allFailed'));
     }
   }
 

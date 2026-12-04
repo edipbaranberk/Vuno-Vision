@@ -2,7 +2,7 @@ const { shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { isSupportedExtension } = require('./file-system.cjs');
+const { isSupportedExtension, isPathInsideDirectory } = require('./file-system.cjs');
 const { isPathAuthorized, authorizedDirectories } = require('./protocol.cjs');
 
 
@@ -101,13 +101,12 @@ async function handleSafeTrashFile(targetPath, authorizedDirs = null) {
   }
 
   const resolved = path.resolve(targetPath.trim());
-  const resolvedLower = resolved.toLowerCase();
 
   // Security Guard 2: Must be an authorized directory if check is provided
   if (authorizedDirs && authorizedDirs.size > 0) {
     let isAuth = false;
     for (const authDir of authorizedDirs) {
-      if (resolvedLower.startsWith(authDir)) {
+      if (isPathInsideDirectory(resolved, authDir)) {
         isAuth = true;
         break;
       }

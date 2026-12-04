@@ -105,7 +105,7 @@ function readClipboardImage() {
     }
 
     // 2. Copied file from Windows Explorer or Desktop (FileNameW / CF_HDROP)
-    const allowedExts = new Set(['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.bmp', '.gif', '.avif', '.svg', '.ico', '.tiff', '.tif']);
+    const allowedExts = new Set(['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.bmp', '.gif', '.avif', '.svg', '.ico', '.tiff', '.tif', '.mp4', '.webm', '.mov']);
     let filePath = null;
 
     try {
@@ -256,21 +256,22 @@ async function isContextMenuRegistered() {
 }
 
 /**
- * Register file associations in HKCU, register in Windows RegisteredApplications capabilities,
- * and open Windows Default Apps settings.
- * @param {string} [exePath] 
+ * Parse the default REG_SZ value from `reg query <key> /ve` output.
+ * @param {string} stdout
+ * @returns {string|null}
  */
-async function registerDefaultViewer(exePath) {
-  if (process.platform !== 'win32') return { success: false, error: 'Yalnızca Windows desteklenir.' };
+function parseRegDefaultValue(stdout) {
+  if (!stdout) return null;
+  const match = stdout.match(/REG_(?:EXPAND_)?SZ\s+(.+)/i);
+  return match ? match[1].trim() : null;
+}
 
-  let targetExe = exePath || process.execPath;
-  if (targetExe.toLowerCase().includes('electron.exe')) {
-    const candidate = path.join(__dirname, '../../release/win-unpacked/Vuno Vision.exe');
-    if (fs.existsSync(candidate)) {
-      targetExe = candidate;
-    }
-  }
-
+/**
+ * Write file-association, capabilities, and App Paths registry keys in HKCU
+ * without launching Windows Settings.
+ * @param {string} targetExe
+ */
+async function registerFileAssociationKeys(targetExe) {
   const exts = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.bmp', '.gif', '.avif', '.svg', '.ico', '.tiff', '.tif'];
   const progId = 'VunoVision.Image';
   const targetDir = path.dirname(targetExe);
@@ -316,20 +317,69 @@ async function registerDefaultViewer(exePath) {
   await runReg(['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Vuno Vision.exe', '/ve', '/t', 'REG_SZ', '/d', targetExe, '/f']);
   await runReg(['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Vuno Vision.exe', '/v', 'Path', '/t', 'REG_SZ', '/d', targetDir, '/f']);
 
-  // 7. Windows Settings 'Yüklü Uygulamalar' / Program Ekle-Kaldır kaydı
-  const uninstallKey = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\VunoVision';
-  await runReg(['add', uninstallKey, '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'Vuno Vision', '/f']);
-  await runReg(['add', uninstallKey, '/v', 'DisplayIcon', '/t', 'REG_SZ', '/d', iconRef, '/f']);
-  await runReg(['add', uninstallKey, '/v', 'DisplayVersion', '/t', 'REG_SZ', '/d', '1.0.0', '/f']);
-  await runReg(['add', uninstallKey, '/v', 'Publisher', '/t', 'REG_SZ', '/d', 'Vuno', '/f']);
-  await runReg(['add', uninstallKey, '/v', 'InstallLocation', '/t', 'REG_SZ', '/d', targetDir, '/f']);
-  await runReg(['add', uninstallKey, '/v', 'NoModify', '/t', 'REG_DWORD', '/d', '1', '/f']);
-  await runReg(['add', uninstallKey, '/v', 'NoRepair', '/t', 'REG_DWORD', '/d', '1', '/f']);
+  // 7. Clean up legacy duplicate Uninstall\VunoVision key (NSIS manages the real uninstall entry)
+  await runReg(['delete', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\VunoVision', '/f']);
+}
 
-  // 8. Launch Windows Default Apps Settings page
+/**
+ * Register file associations in HKCU, register in Windows RegisteredApplications capabilities,
+ * and open Windows Default Apps settings.
+ * @param {string} [exePath] 
+ */
+async function registerDefaultViewer(exePath) {
+  if (process.platform !== 'win32') return { success: false, error: 'Yalnızca Windows desteklenir.' };
+
+  let targetExe = exePath || process.execPath;
+  if (targetExe.toLowerCase().includes('electron.exe')) {
+    const candidate = path.join(__dirname, '../../release/win-unpacked/Vuno Vision.exe');
+    if (fs.existsSync(candidate)) {
+      targetExe = candidate;
+    }
+  }
+
+  await registerFileAssociationKeys(targetExe);
+
+  // Launch Windows Default Apps Settings page
   execFile('cmd.exe', ['/c', 'start', 'ms-settings:defaultapps'], { windowsHide: true }, () => {});
 
   return { success: true, message: 'Windows kayıt defteri güncellendi. Vuno Vision varsayılan uygulamalara eklendi.' };
+}
+
+/**
+ * On packaged app startup, refresh context menu and file-association registry paths
+ * if they exist and point to a stale/different executable (e.g., after reinstall or moving folders).
+ * @param {string} [exePath]
+ */
+async function syncWindowsIntegrationIfNeeded(exePath) {
+  if (process.platform !== 'win32') return { updated: false };
+
+  const targetExe = exePath || process.execPath;
+  if (!targetExe || targetExe.toLowerCase().includes('electron.exe')) {
+    return { updated: false };
+  }
+
+  const expectedCmd = `"${targetExe}" "%1"`.toLowerCase();
+  let updated = false;
+
+  const ctxRes = await runReg(['query', 'HKCU\\Software\\Classes\\*\\shell\\VunoVision\\command', '/ve']);
+  if (ctxRes.success) {
+    const currentCmd = (parseRegDefaultValue(ctxRes.stdout) || '').toLowerCase();
+    if (currentCmd !== expectedCmd) {
+      await registerContextMenu(targetExe);
+      updated = true;
+    }
+  }
+
+  const assocRes = await runReg(['query', 'HKCU\\Software\\Classes\\VunoVision.Image\\shell\\open\\command', '/ve']);
+  if (assocRes.success) {
+    const currentAssocCmd = (parseRegDefaultValue(assocRes.stdout) || '').toLowerCase();
+    if (currentAssocCmd !== expectedCmd) {
+      await registerFileAssociationKeys(targetExe);
+      updated = true;
+    }
+  }
+
+  return { updated };
 }
 
 /**
@@ -345,8 +395,13 @@ function checkLivePhotoCompanion(imagePath) {
     if (!fs.existsSync(dir)) return { hasCompanion: false };
 
     const parsed = path.parse(imagePath);
-    const baseNameLower = parsed.name.toLowerCase(); // e.g. "img_4521"
+    const currentExt = parsed.ext.toLowerCase();
     const allowedVideoExts = new Set(['.mov', '.mp4']);
+    if (allowedVideoExts.has(currentExt) || currentExt === '.webm') {
+      return { hasCompanion: false };
+    }
+
+    const baseNameLower = parsed.name.toLowerCase(); // e.g. "img_4521"
 
     const entries = fs.readdirSync(dir);
     for (const file of entries) {
@@ -379,5 +434,6 @@ module.exports = {
   unregisterContextMenu,
   isContextMenuRegistered,
   registerDefaultViewer,
+  syncWindowsIntegrationIfNeeded,
   checkLivePhotoCompanion,
 };

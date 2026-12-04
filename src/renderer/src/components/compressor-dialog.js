@@ -3,6 +3,8 @@
  * High performance, 100% local hardware-accelerated image compression (WebP, AVIF, JPEG, PNG).
  */
 
+import { t, watchLanguage } from '../core/i18n.js';
+
 export class CompressorDialog {
   constructor(container, options = {}) {
     this.container = container;
@@ -34,8 +36,8 @@ export class CompressorDialog {
           <div class="compressor-title-group">
             <div class="compressor-icon-glow">⚡</div>
             <div>
-              <h2 class="compressor-title">Boyutu Optimize Et / Görsel Sıkıştırıcı</h2>
-              <p class="compressor-subtitle">Cihaz içi donanım motoruyla kalite kaybı olmadan dosya boyutunu küçültün</p>
+              <h2 class="compressor-title" data-i18n="comp.title">Boyutu küçült</h2>
+              <p class="compressor-subtitle" data-i18n="comp.subtitle">Sıkıştırma bu bilgisayarda yapılır.</p>
             </div>
           </div>
           <button type="button" class="compressor-close-btn" id="comp-close">&times;</button>
@@ -46,10 +48,10 @@ export class CompressorDialog {
           <div class="compressor-sidebar">
             <!-- Format Selector -->
             <div class="comp-control-group">
-              <label class="comp-label">Hedef Format</label>
+              <label class="comp-label" data-i18n="comp.format">Hedef biçim</label>
               <div class="comp-format-grid">
-                <button type="button" class="comp-format-btn active" data-format="webp">WebP <span class="format-badge">Önerilen</span></button>
-                <button type="button" class="comp-format-btn" data-format="avif">AVIF <span class="format-badge">Yeni Nesil</span></button>
+                <button type="button" class="comp-format-btn active" data-format="webp">WebP <span class="format-badge" data-i18n="comp.recommended">Önerilen</span></button>
+                <button type="button" class="comp-format-btn" data-format="avif">AVIF <span class="format-badge" data-i18n="comp.modern">Yeni</span></button>
                 <button type="button" class="comp-format-btn" data-format="jpeg">JPEG</button>
                 <button type="button" class="comp-format-btn" data-format="png">PNG</button>
               </div>
@@ -58,18 +60,18 @@ export class CompressorDialog {
             <!-- Quality Slider -->
             <div class="comp-control-group" id="comp-quality-group">
               <div class="comp-label-row">
-                <label class="comp-label">Görsel Kalitesi</label>
+                <label class="comp-label" data-i18n="comp.visualQuality">Görsel kalite</label>
                 <span class="comp-val-badge" id="comp-quality-val">80%</span>
               </div>
               <input type="range" class="comp-slider" id="comp-quality-slider" min="10" max="100" value="80" />
-              <div class="comp-hint">80% kalite çoğu fotoğrafta görsel kayıp yaratmadan en yüksek tasarrufu sağlar.</div>
+              <div class="comp-hint" data-i18n="comp.qualityHint">%80 çoğu fotoğrafta belirgin kayıp olmadan iyi küçültür.</div>
             </div>
 
             <!-- Resolution Scale -->
             <div class="comp-control-group">
               <div class="comp-label-row">
-                <label class="comp-label">Çözünürlük Ölçeği</label>
-                <span class="comp-val-badge" id="comp-scale-val">%100 (Orijinal)</span>
+                <label class="comp-label" data-i18n="comp.scale">Çözünürlük ölçeği</label>
+                <span class="comp-val-badge" id="comp-scale-val" data-i18n="comp.scaleOriginal">%100 (orijinal)</span>
               </div>
               <div class="comp-scale-pills">
                 <button type="button" class="comp-scale-btn active" data-scale="1.0">%100</button>
@@ -82,16 +84,16 @@ export class CompressorDialog {
             <!-- Live Savings Stat Card -->
             <div class="comp-stats-card">
               <div class="comp-stat-row">
-                <span class="comp-stat-lbl">Orijinal Boyut:</span>
+                <span class="comp-stat-lbl" data-i18n="comp.origSize">Orijinal boyut</span>
                 <span class="comp-stat-val" id="comp-orig-size">0 KB</span>
               </div>
               <div class="comp-stat-row">
-                <span class="comp-stat-lbl">Yeni Boyut:</span>
+                <span class="comp-stat-lbl" data-i18n="comp.newSize">Yeni boyut</span>
                 <span class="comp-stat-val comp-highlight" id="comp-new-size">0 KB</span>
               </div>
               <div class="comp-saving-badge" id="comp-saving-badge">
                 <span class="saving-num" id="comp-saving-pct">-0%</span>
-                <span class="saving-txt">Daha Küçük!</span>
+                <span class="saving-txt" data-i18n="comp.smaller">Daha küçük</span>
               </div>
             </div>
           </div>
@@ -99,9 +101,9 @@ export class CompressorDialog {
           <!-- Right Preview Area -->
           <div class="compressor-preview-area">
             <div class="comp-preview-tabs">
-              <span class="preview-mode-lbl">Önizleme:</span>
-              <button type="button" class="preview-tab active" id="tab-compressed">Sıkıştırılmış</button>
-              <button type="button" class="preview-tab" id="tab-original">Orijinal</button>
+              <span class="preview-mode-lbl" data-i18n="comp.preview">Önizleme</span>
+              <button type="button" class="preview-tab active" id="tab-compressed" data-i18n="comp.compressed">Sıkıştırılmış</button>
+              <button type="button" class="preview-tab" id="tab-original" data-i18n="comp.original">Orijinal</button>
             </div>
 
             <div class="comp-preview-viewport" id="comp-preview-viewport">
@@ -116,13 +118,13 @@ export class CompressorDialog {
         </div>
 
         <div class="compressor-footer">
-          <button type="button" class="comp-btn comp-btn-secondary" id="comp-cancel">Kapat</button>
+          <button type="button" class="comp-btn comp-btn-secondary" id="comp-cancel" data-i18n="common.close">Kapat</button>
           <div class="comp-footer-actions">
             <button type="button" class="comp-btn comp-btn-copy" id="comp-copy">
-              <span>📋 Panoya Kopyala</span>
+              <span data-i18n="common.copy">Panoya kopyala</span>
             </button>
             <button type="button" class="comp-btn comp-btn-primary" id="comp-save">
-              <span>💾 Farklı Kaydet...</span>
+              <span data-i18n="common.saveAs">Farklı Kaydet...</span>
             </button>
           </div>
         </div>
@@ -131,6 +133,7 @@ export class CompressorDialog {
 
     this.container.appendChild(this.el);
     this.bindEvents();
+    watchLanguage(this.el);
   }
 
   bindEvents() {
@@ -167,7 +170,7 @@ export class CompressorDialog {
         scaleBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         this.scale = parseFloat(btn.dataset.scale);
-        this.el.querySelector('#comp-scale-val').textContent = `%${Math.round(this.scale * 100)}`;
+        this.el.querySelector('#comp-scale-val').textContent = this.scale === 1 ? t('comp.scaleOriginal') : `%${Math.round(this.scale * 100)}`;
         this.processCompression();
       });
     });
@@ -283,8 +286,8 @@ export class CompressorDialog {
     // Update stats
     const newSizeBytes = blob.size;
     this.el.querySelector('#comp-new-size').textContent = this.formatBytes(newSizeBytes);
-    this.el.querySelector('#comp-preview-dims').textContent = `${width} x ${height} piksel`;
-    this.el.querySelector('#comp-preview-tag').textContent = `${this.format.toUpperCase()} • Kalite %${Math.round(this.quality * 100)}`;
+    this.el.querySelector('#comp-preview-dims').textContent = t('comp.pixels', { w: width, h: height });
+    this.el.querySelector('#comp-preview-tag').textContent = t('comp.tag', { format: this.format.toUpperCase(), quality: Math.round(this.quality * 100) });
 
     const origSizeBytes = this.currentFile?.size || (this.currentImage.src.length * 0.75);
     const savingPct = Math.round(((origSizeBytes - newSizeBytes) / origSizeBytes) * 100);
@@ -292,12 +295,15 @@ export class CompressorDialog {
     const savingNum = this.el.querySelector('#comp-saving-pct');
     const savingBadge = this.el.querySelector('#comp-saving-badge');
 
+    const savingTxt = this.el.querySelector('.saving-txt');
     if (savingPct > 0) {
-      savingNum.textContent = `-%${savingPct}`;
+      savingNum.textContent = `-${savingPct}%`;
       savingBadge.className = 'comp-saving-badge comp-saving-good';
+      if (savingTxt) savingTxt.textContent = t('comp.smaller');
     } else {
-      savingNum.textContent = `+%${Math.abs(savingPct)}`;
+      savingNum.textContent = `+${Math.abs(savingPct)}%`;
       savingBadge.className = 'comp-saving-badge comp-saving-neutral';
+      if (savingTxt) savingTxt.textContent = t('comp.larger');
     }
   }
 

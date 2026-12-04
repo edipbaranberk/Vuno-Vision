@@ -194,13 +194,13 @@ export class ExportEngine {
     }
 
     if (typeof onProgress === 'function') {
-      onProgress('preparing', 'Dışa aktarma hazırlanıyor...');
+      onProgress('preparing', 'prepare');
     }
 
     // Step 1: Render transforms on offscreen canvas
     const tRender0 = performance.now();
     if (typeof onProgress === 'function') {
-      onProgress('rendering', 'Görüntü dönüştürülüyor ve kırpılıyor...');
+      onProgress('rendering', 'render');
     }
 
     const canvas = ExportEngine.renderToOffscreenCanvas(bitmap, editState, normFormat);
@@ -211,7 +211,7 @@ export class ExportEngine {
     // Step 2: Encode to Blob
     const tEncode0 = performance.now();
     if (typeof onProgress === 'function') {
-      onProgress('encoding', `${normFormat.toUpperCase()} kodlanıyor...`);
+      onProgress('encoding', normFormat.toUpperCase());
     }
 
     let blob;

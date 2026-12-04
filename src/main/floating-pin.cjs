@@ -76,7 +76,11 @@ function createPinWindow(params, mainWindow) {
 
   pinWin.loadFile(pinHtmlPath);
 
-  pinWin.once('ready-to-show', () => {
+  let didShow = false;
+  const showPin = () => {
+    if (didShow || pinWin.isDestroyed()) return;
+    didShow = true;
+    clearTimeout(fallbackTimer);
     pinWin.show();
     pinWin.focus();
     pinWin.webContents.send('pin:init', {
@@ -86,9 +90,14 @@ function createPinWindow(params, mainWindow) {
       width: winWidth,
       height: winHeight
     });
-  });
+  };
+
+  pinWin.once('ready-to-show', showPin);
+  pinWin.webContents.once('did-finish-load', showPin);
+  const fallbackTimer = setTimeout(showPin, 1200);
 
   pinWin.on('closed', () => {
+    clearTimeout(fallbackTimer);
     pinnedWindows.delete(pinWin);
   });
 
@@ -96,7 +105,10 @@ function createPinWindow(params, mainWindow) {
 }
 
 // Register IPC handlers once
-function setupPinIPC(getMainWindow) {
+let pinIpcRegistered = false;
+function setupPinIPC(getMainWindow, onOpenInVision) {
+  if (pinIpcRegistered) return;
+  pinIpcRegistered = true;
   ipcMain.on('pin:close', (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win) win.close();
@@ -127,10 +139,15 @@ function setupPinIPC(getMainWindow) {
 
     const mainWin = getMainWindow ? getMainWindow() : null;
     if (mainWin && !mainWin.isDestroyed()) {
+      if (mainWin.isMinimized()) mainWin.restore();
       mainWin.show();
       mainWin.focus();
       if (filePath) {
-        mainWin.webContents.send('file:openPath', filePath);
+        if (typeof onOpenInVision === 'function') {
+          onOpenInVision(filePath);
+        } else {
+          mainWin.webContents.send('file:openPath', filePath);
+        }
       }
     }
   });

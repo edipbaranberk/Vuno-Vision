@@ -1,8 +1,8 @@
 {
   "name": "vuno-vision",
-  "version": "1.0.5",
+  "version": "1.0.21",
   "author": "Vunera",
-  "description": "Windows 11/12 Aesthetic Next-Gen Image Viewer",
+  "description": "Vuno Vision",
   "main": "src/main/index.cjs",
   "type": "module",
   "scripts": {
@@ -42,6 +42,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
+      "include": "build/installer.nsh",
       "artifactName": "VunoVision-Setup-${version}.${ext}"
     },
     "portable": {
@@ -53,6 +54,8 @@
     "cross-env": "^7.0.3",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
+    "jsqr": "^1.4.0",
+    "onnxruntime-web": "^1.31.1",
     "rcedit": "^5.0.2",
     "vite": "^6.0.0",
     "wait-on": "^8.0.1"

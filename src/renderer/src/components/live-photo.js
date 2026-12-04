@@ -4,6 +4,9 @@
  * Plays motion preview silently on hover or press with smooth crossfade
  */
 
+import { watchLanguage } from '../core/i18n.js';
+import { toVunoFileUrl } from '../core/vuno-url.js';
+
 export class LivePhoto {
   /**
    * @param {HTMLElement} container 
@@ -20,18 +23,19 @@ export class LivePhoto {
 
     this.renderDom();
     this.bindEvents();
+    watchLanguage(this.container);
   }
 
   renderDom() {
     this.container.innerHTML = `
       <div class="live-photo-wrapper" id="live-photo-wrapper" style="display: none;">
         <!-- Apple-style pulsating Live Badge -->
-        <button type="button" class="live-photo-badge" id="live-badge" title="Canlı Fotoğrafı oynatmak için üzerine gelin veya basılı tutun">
+        <button type="button" class="live-photo-badge" id="live-badge" data-i18n-title="live.tip" title="Canlı fotoğrafı oynatmak için üzerine gelin veya basılı tutun">
           <span class="live-rings">
             <span class="ring ring-1"></span>
             <span class="ring ring-2"></span>
           </span>
-          <span class="live-label">CANLI</span>
+          <span class="live-label" data-i18n="live.badge">CANLI</span>
         </button>
 
         <!-- Silent motion video overlay -->
@@ -85,7 +89,7 @@ export class LivePhoto {
       if (res && res.hasCompanion && res.videoPath) {
         this.activeCompanion = res;
         if (this.video) {
-          this.video.src = `vuno-asset://${encodeURIComponent(res.videoPath)}`;
+          this.video.src = toVunoFileUrl(res.videoPath);
           this.video.load();
         }
         if (this.wrapper) {

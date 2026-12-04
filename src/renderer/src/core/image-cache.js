@@ -32,25 +32,123 @@ export class ImageCache {
   }
 
   /**
+   * Byte size of every distinct bitmap on an image, including animation frames.
+   * The first frame often aliases data.bitmap and is counted once.
+   * @param {{ bitmap?: ImageBitmap, width?: number, height?: number, frames?: Array<{ bitmap?: ImageBitmap }> }} data
+   */
+  estimateBytes(data) {
+    const seen = new Set();
+    let total = 0;
+    const add = (bitmap, fallbackW, fallbackH) => {
+      if (!bitmap || seen.has(bitmap)) return;
+      seen.add(bitmap);
+      const width = bitmap.width || fallbackW || 0;
+      const height = bitmap.height || fallbackH || 0;
+      total += width * height * 4;
+    };
+    add(data.bitmap, data.width, data.height);
+    if (Array.isArray(data.frames)) {
+      for (const frame of data.frames) {
+        add(frame?.bitmap, data.width, data.height);
+      }
+    }
+    return total;
+  }
+
+  createEntry(path, data, bytes, priority) {
+    return {
+      bitmap: data.bitmap,
+      width: data.width,
+      height: data.height,
+      bytes,
+      lastUsed: Date.now(),
+      priority,
+      path: data.path || path,
+      format: data.format,
+      isAnimated: data.isAnimated,
+      isHeic: data.isHeic,
+      isRaw: data.isRaw,
+      isVideo: data.isVideo,
+      videoUrl: data.videoUrl,
+      duration: data.duration,
+      unsupportedCodec: data.unsupportedCodec,
+      frames: data.frames,
+      frameCount: data.frameCount,
+      decoder: data.decoder,
+      ensureFrame: data.ensureFrame,
+    };
+  }
+
+  isBitmapShared(bitmap, exceptEntry) {
+    for (const entry of this.cache.values()) {
+      if (entry === exceptEntry) continue;
+      if (entry.bitmap === bitmap) return true;
+      if (Array.isArray(entry.frames) && entry.frames.some((frame) => frame?.bitmap === bitmap)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Close every bitmap owned only by this entry. Shared bitmaps stay open.
+   * @param {object} entry
+   */
+  releaseEntry(entry) {
+    if (!entry) return;
+    const bitmaps = new Set();
+    if (entry.bitmap) bitmaps.add(entry.bitmap);
+    if (Array.isArray(entry.frames)) {
+      for (const frame of entry.frames) {
+        if (frame?.bitmap) bitmaps.add(frame.bitmap);
+      }
+    }
+    for (const bitmap of bitmaps) {
+      if (this.isBitmapShared(bitmap, entry)) continue;
+      this.safeCloseBitmap(bitmap);
+    }
+    if (entry.decoder && typeof entry.decoder.close === 'function') {
+      try { entry.decoder.close(); } catch (_) {}
+      entry.decoder = null;
+    }
+  }
+
+  /**
    * Store a decoded image in cache
-   * @param {string} path 
-   * @param {{ bitmap: ImageBitmap, width: number, height: number }} data 
+   * @param {string} path
+   * @param {{ bitmap: ImageBitmap, width: number, height: number, frames?: Array<object>, path?: string, format?: string }} data
    * @param {string[]} protectedPaths - Paths that must NOT be evicted (e.g. current ±1)
-   * @param {'high'|'low'} priority 
+   * @param {'high'|'low'} priority
    */
   set(path, data, protectedPaths = [], priority = 'high') {
     if (!data || !data.bitmap) return;
 
-    // If already exists with different bitmap, close old bitmap
-    if (this.cache.has(path)) {
-      const existing = this.cache.get(path);
-      if (existing.bitmap !== data.bitmap) {
-        this.safeCloseBitmap(existing.bitmap);
-        this.totalMemory -= existing.bytes;
-      }
+    const existing = this.cache.get(path);
+    if (existing && existing.bitmap === data.bitmap) {
+      existing.lastUsed = Date.now();
+      existing.priority = priority;
+      if (data.path) existing.path = data.path;
+      if (data.format) existing.format = data.format;
+      if (data.isAnimated != null) existing.isAnimated = data.isAnimated;
+      if (data.isHeic != null) existing.isHeic = data.isHeic;
+      if (data.isRaw != null) existing.isRaw = data.isRaw;
+      if (data.isVideo != null) existing.isVideo = data.isVideo;
+      if (data.videoUrl) existing.videoUrl = data.videoUrl;
+      if (data.duration != null) existing.duration = data.duration;
+      if (data.unsupportedCodec != null) existing.unsupportedCodec = data.unsupportedCodec;
+      if (Array.isArray(data.frames) && data.frames.length) existing.frames = data.frames;
+      if (data.frameCount) existing.frameCount = data.frameCount;
+      this.evictIfNeeded(protectedPaths);
+      return;
     }
 
-    const bytes = (data.width || 0) * (data.height || 0) * 4; // 4 bytes per RGBA pixel
+    if (existing) {
+      this.totalMemory = Math.max(0, this.totalMemory - existing.bytes);
+      this.releaseEntry(existing);
+      this.cache.delete(path);
+    }
+
+    const bytes = this.estimateBytes(data);
 
     // Large Bitmap Safety: If single image is > 80 MB (e.g. 24MP+ or 48MP),
     // pre-evict all unprotected items before inserting to avoid memory spikes
@@ -58,15 +156,7 @@ export class ImageCache {
       this.evictUnprotected(protectedPaths);
     }
 
-    this.cache.set(path, {
-      bitmap: data.bitmap,
-      width: data.width,
-      height: data.height,
-      bytes,
-      lastUsed: Date.now(),
-      priority,
-    });
-
+    this.cache.set(path, this.createEntry(path, data, bytes, priority));
     this.totalMemory += bytes;
     this.evictIfNeeded(protectedPaths);
   }
@@ -89,8 +179,8 @@ export class ImageCache {
 
     for (const [k, item] of Array.from(this.cache.entries())) {
       if (!protectedSet.has(k)) {
-        this.safeCloseBitmap(item.bitmap);
-        this.totalMemory -= item.bytes;
+        this.totalMemory = Math.max(0, this.totalMemory - item.bytes);
+        this.releaseEntry(item);
         this.cache.delete(k);
         this.evictedCount++;
       }
@@ -138,8 +228,8 @@ export class ImageCache {
 
       const victim = this.cache.get(candidateKey);
       if (victim) {
-        this.safeCloseBitmap(victim.bitmap);
-        this.totalMemory -= victim.bytes;
+        this.totalMemory = Math.max(0, this.totalMemory - victim.bytes);
+        this.releaseEntry(victim);
         this.cache.delete(candidateKey);
         this.evictedCount++;
       }
@@ -164,9 +254,25 @@ export class ImageCache {
    * Close all bitmaps and reset cache
    */
   clear() {
-    for (const item of this.cache.values()) {
-      this.safeCloseBitmap(item.bitmap);
+      const seen = new Set();
+      const decoders = new Set();
+      for (const item of this.cache.values()) {
+        if (item.decoder) decoders.add(item.decoder);
+        const bitmaps = [item.bitmap];
+      if (Array.isArray(item.frames)) {
+        for (const frame of item.frames) {
+          if (frame?.bitmap) bitmaps.push(frame.bitmap);
+        }
+      }
+      for (const bitmap of bitmaps) {
+        if (!bitmap || seen.has(bitmap)) continue;
+        seen.add(bitmap);
+        this.safeCloseBitmap(bitmap);
+      }
       this.evictedCount++;
+    }
+    for (const decoder of decoders) {
+      try { decoder.close(); } catch (_) {}
     }
     this.cache.clear();
     this.totalMemory = 0;

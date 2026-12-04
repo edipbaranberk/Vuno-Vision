@@ -7,6 +7,7 @@
 
 import { SmartGalleryEngine } from '../core/smart-gallery-engine.js';
 import { ComparisonView } from './comparison-view.js';
+import { t, watchLanguage } from '../core/i18n.js';
 
 export class SmartGallery {
   /**
@@ -46,36 +47,36 @@ export class SmartGallery {
               <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 7h8m-8 4h5m-5 4h7"/></svg>
             </div>
             <div>
-              <h2 class="sg-title">Akıllı Galeri</h2>
-              <p class="sg-subtitle">Yapay zeka olmadan, %100 yerel çift ve benzer fotoğraf tespiti</p>
+              <h2 class="sg-title" data-i18n="sg.title">Akıllı galeri</h2>
+              <p class="sg-subtitle" data-i18n="sg.subtitle">Sunucu yok. Kopyalar ve benzerler bu bilgisayarda bulunur.</p>
             </div>
           </div>
 
           <!-- Category Counts Summary Pills -->
           <div class="sg-stats-pills">
-            <div class="sg-pill exact" data-filter="exact" title="SHA-256 byte eşleşmesi olan tamamen aynı dosyalar">
+            <div class="sg-pill exact" data-filter="exact" data-i18n-title="sg.exactTip" title="Bayt bayt aynı dosyalar">
               <span class="pill-dot"></span>
-              <span class="pill-text">Birebir Kopya</span>
+              <span class="pill-text" data-i18n="sg.exact">Birebir kopya</span>
               <span class="pill-num" id="sg-exact-count">0</span>
             </div>
-            <div class="sg-pill visual" data-filter="visual" title="Farklı kalite, çözünürlük veya formatta aynı görsel">
+            <div class="sg-pill visual" data-filter="visual" data-i18n-title="sg.visualTip" title="Aynı görsel, farklı kalite, boyut veya biçim">
               <span class="pill-dot"></span>
-              <span class="pill-text">Görsel Kopya</span>
+              <span class="pill-text" data-i18n="sg.visual">Görsel kopya</span>
               <span class="pill-num" id="sg-visual-count">0</span>
             </div>
-            <div class="sg-pill similar" data-filter="similar" title="Aynı sahnede çekilmiş benzer kompozisyonlu fotoğraflar">
+            <div class="sg-pill similar" data-filter="similar" data-i18n-title="sg.similarTip" title="Aynı sahneden benzer kareler">
               <span class="pill-dot"></span>
-              <span class="pill-text">Benzer Fotoğraf</span>
+              <span class="pill-text" data-i18n="sg.similar">Benzer fotoğraf</span>
               <span class="pill-num" id="sg-similar-count">0</span>
             </div>
           </div>
 
           <div class="sg-header-actions">
-            <button type="button" class="sg-btn" id="sg-btn-rescan" title="Klasörü Yeniden Tara">
+            <button type="button" class="sg-btn" id="sg-btn-rescan" data-i18n-title="sg.rescan" title="Yeniden tara">
               <svg viewBox="0 0 24 24"><path d="M23 4v6h-6m-9-3a9 9 0 1 0 8.7 5.7"/></svg>
-              <span>Yeniden Tara</span>
+              <span data-i18n="sg.rescan">Yeniden tara</span>
             </button>
-            <button type="button" class="sg-close-btn" id="sg-btn-close" title="Kapat (ESC)">✕</button>
+            <button type="button" class="sg-close-btn" id="sg-btn-close" data-i18n-title="common.closeEsc" title="Kapat (ESC)">✕</button>
           </div>
         </div>
 
@@ -84,11 +85,11 @@ export class SmartGallery {
           <div class="sg-progress-top">
             <div class="sg-progress-info">
               <div class="sg-spinner-mini"></div>
-              <span class="sg-progress-text" id="sg-progress-text">Taranıyor...</span>
+              <span class="sg-progress-text" id="sg-progress-text" data-i18n="sg.scanning">Taranıyor...</span>
             </div>
             <div class="sg-progress-right">
               <span class="sg-progress-counter" id="sg-progress-counter">0 / 0</span>
-              <button type="button" class="sg-cancel-btn" id="sg-btn-cancel">İptal</button>
+              <button type="button" class="sg-cancel-btn" id="sg-btn-cancel" data-i18n="common.cancelWord">İptal</button>
             </div>
           </div>
           <div class="sg-progress-track">
@@ -99,12 +100,12 @@ export class SmartGallery {
         <!-- Filter Tab Bar -->
         <div class="sg-filter-bar">
           <div class="sg-tabs">
-            <button type="button" class="sg-tab active" data-tab="all">Tüm Gruplar (<span id="sg-tab-total">0</span>)</button>
-            <button type="button" class="sg-tab" data-tab="exact">Birebir Aynılar (<span id="sg-tab-exact">0</span>)</button>
-            <button type="button" class="sg-tab" data-tab="visual">Görsel Kopyalar (<span id="sg-tab-visual">0</span>)</button>
-            <button type="button" class="sg-tab" data-tab="similar">Benzer Fotoğraflar (<span id="sg-tab-similar">0</span>)</button>
+            <button type="button" class="sg-tab active" data-tab="all"><span data-i18n="sg.allGroups">Tüm gruplar</span> (<span id="sg-tab-total">0</span>)</button>
+            <button type="button" class="sg-tab" data-tab="exact"><span data-i18n="sg.exactTab">Birebir aynılar</span> (<span id="sg-tab-exact">0</span>)</button>
+            <button type="button" class="sg-tab" data-tab="visual"><span data-i18n="sg.visualTab">Görsel kopyalar</span> (<span id="sg-tab-visual">0</span>)</button>
+            <button type="button" class="sg-tab" data-tab="similar"><span data-i18n="sg.similarTab">Benzer fotoğraflar</span> (<span id="sg-tab-similar">0</span>)</button>
           </div>
-          <div class="sg-potential-savings" id="sg-potential-savings">Boşa Harcanan Alan: 0 MB</div>
+          <div class="sg-potential-savings" id="sg-potential-savings" data-i18n="sg.savingsZero">Gereksiz kopya boyutu: 0 MB</div>
         </div>
 
         <!-- Groups Content Area -->
@@ -112,8 +113,8 @@ export class SmartGallery {
           <!-- Groups rendered dynamically -->
           <div class="sg-empty-state" id="sg-empty-state">
             <div class="sg-empty-icon">✓</div>
-            <span class="sg-empty-title">Henüz kopya veya benzer fotoğraf bulunamadı</span>
-            <span class="sg-empty-desc">Klasör taraması başlatıldığında sonuçlar burada gruplar halinde listelenecektir.</span>
+            <span class="sg-empty-title" data-i18n="sg.emptyTitle">Kopya veya benzer fotoğraf yok</span>
+            <span class="sg-empty-desc" data-i18n="sg.emptyDesc">Tarama bitince gruplar burada listelenir.</span>
           </div>
         </div>
       </div>
@@ -124,17 +125,15 @@ export class SmartGallery {
           <div class="sg-confirm-icon">
             <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           </div>
-          <h3 class="sg-confirm-title">Geri Dönüşüm Kutusuna Taşı</h3>
+          <h3 class="sg-confirm-title" data-i18n="sg.trashTitle">Geri dönüşüm kutusuna taşı</h3>
           <p class="sg-confirm-desc">
-            Seçilen dosya Windows Geri Dönüşüm Kutusuna taşınacaktır.
+            <span data-i18n="sg.trashDesc">Seçilen dosya kalıcı silinmez. Geri dönüşüm kutusundan geri alınabilir.</span>
             <br>
             <strong id="sg-confirm-filename">-</strong>
-            <br>
-            <span class="sg-confirm-note">Bu işlem dosyayı kalıcı olarak silmez; dilediğiniz zaman Geri Dönüşüm Kutusundan geri yükleyebilirsiniz.</span>
           </p>
           <div class="sg-confirm-actions">
-            <button type="button" class="sg-confirm-btn btn-cancel" id="sg-confirm-cancel">İptal</button>
-            <button type="button" class="sg-confirm-btn btn-trash-confirm" id="sg-confirm-proceed">Geri Dönüşüm Kutusuna Taşı</button>
+            <button type="button" class="sg-confirm-btn btn-cancel" id="sg-confirm-cancel" data-i18n="common.cancelWord">İptal</button>
+            <button type="button" class="sg-confirm-btn btn-trash-confirm" id="sg-confirm-proceed" data-i18n="sg.trashMove">Geri dönüşüm kutusuna taşı</button>
           </div>
         </div>
       </div>
@@ -181,13 +180,19 @@ export class SmartGallery {
     this.btnConfirmProceed = this.view.querySelector('#sg-confirm-proceed');
 
     this.initEvents();
+    watchLanguage(this.view, () => {
+      this.updateCounters();
+      if (this.engine && (this.engine.exactGroups?.length || this.engine.visualGroups?.length || this.engine.similarGroups?.length)) {
+        this.renderGroups();
+      }
+    });
   }
 
   initEvents() {
     this.btnClose.addEventListener('click', () => this.close());
     this.btnCancel.addEventListener('click', () => {
       this.engine.cancel();
-      this.progressText.textContent = 'İptal edildi.';
+      this.progressText.textContent = t('sg.cancelled');
       setTimeout(() => {
         if (!this.engine.isScanning) {
           this.progressBanner.style.display = 'none';
@@ -286,7 +291,7 @@ export class SmartGallery {
     }
 
     this.progressBanner.style.display = 'flex';
-    this.progressText.textContent = 'Dosyalar hazırlanıyor...';
+    this.progressText.textContent = t('sg.preparing');
     this.progressCounter.textContent = '0 / 0';
     this.progressFill.style.width = '0%';
 
@@ -296,7 +301,7 @@ export class SmartGallery {
       });
     } catch (err) {
       if (err.message && err.message.includes('iptal')) {
-        this.progressText.textContent = 'Tarama iptal edildi.';
+        this.progressText.textContent = t('sg.cancelled');
       } else {
         this.progressText.textContent = `Hata: ${err.message}`;
       }
@@ -356,7 +361,7 @@ export class SmartGallery {
       wastedBytes += g.wastedBytes || 0;
     }
     if (this.savingsLabel) {
-      this.savingsLabel.textContent = `Gereksiz Kopya Boyutu: ${this.formatBytes(wastedBytes)}`;
+      this.savingsLabel.textContent = t('sg.savings', { size: this.formatBytes(wastedBytes) });
     }
   }
 
@@ -396,15 +401,15 @@ export class SmartGallery {
         <div class="sg-group-header">
           <div class="sg-group-title-row">
             <span class="sg-badge sg-badge-${group.type}">${group.badgeText}</span>
-            <h4 class="sg-group-heading">${group.categoryTitle}</h4>
-            <span class="sg-group-count">${group.files.length} görsel</span>
-            ${group.wastedBytes ? `<span class="sg-group-waste" title="Tamamen aynı dosya boyutu">${this.formatBytes(group.wastedBytes)} tasarruf imkanı</span>` : ''}
+            <h4 class="sg-group-heading">${group.type === 'exact' ? t('sg.catExact') : group.type === 'visual' ? t('sg.catVisual') : t('sg.catSimilar')}</h4>
+            <span class="sg-group-count">${t('sg.fileCount', { count: group.files.length })}</span>
+            ${group.wastedBytes ? `<span class="sg-group-waste">${t('sg.saveChance', { size: this.formatBytes(group.wastedBytes) })}</span>` : ''}
           </div>
 
           <div class="sg-group-actions">
-            <button type="button" class="sg-btn-compare" title="Yan Yana Karşılaştır">
+            <button type="button" class="sg-btn-compare" title="${t('sg.compare')}">
               <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>
-              <span>Yan Yana Karşılaştır</span>
+              <span>${t('sg.compare')}</span>
             </button>
           </div>
         </div>
@@ -431,7 +436,7 @@ export class SmartGallery {
         card.innerHTML = `
           <div class="sg-card-thumb-box">
             <img class="sg-card-img" src="${safeImgUrl}" alt="${file.name}" loading="lazy" />
-            ${file.isRecommended ? `<span class="sg-best-badge" title="${file.recommendReason || 'En yüksek puan'}">★ Önerilen</span>` : ''}
+            ${file.isRecommended ? `<span class="sg-best-badge" title="${file.recommendReason || t('sg.bestScore')}">★ ${t('sg.recommended')}</span>` : ''}
             <span class="sg-format-tag">${(file.ext || '').replace('.', '').toUpperCase()}</span>
           </div>
 
@@ -446,11 +451,11 @@ export class SmartGallery {
           </div>
 
           <div class="sg-card-footer">
-            <button type="button" class="sg-card-btn btn-trash" title="Geri Dönüşüm Kutusuna Taşı">
+            <button type="button" class="sg-card-btn btn-trash" title="${t('sg.trashShort')}">
               <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-              <span>Geri Dönüşüme Taşı</span>
+              <span>${t('sg.trashShort')}</span>
             </button>
-            <button type="button" class="sg-card-btn btn-open" title="Görüntüleyicide Aç">
+            <button type="button" class="sg-card-btn btn-open" title="${t('sg.openViewer')}">
               <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
@@ -514,10 +519,10 @@ export class SmartGallery {
           }
         }
       } else {
-        alert(res?.error || 'Dosya Geri Dönüşüm Kutusuna taşınamadı.');
+        alert(res?.error || t('sg.trashFailed'));
       }
     } catch (err) {
-      alert(`Hata: ${err.message}`);
+      alert(t('sg.error', { message: err.message }));
     }
   }
 

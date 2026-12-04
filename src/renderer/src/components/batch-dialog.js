@@ -4,6 +4,7 @@
  */
 
 import { BatchConverterEngine } from '../core/batch-converter-engine.js';
+import { t, watchLanguage } from '../core/i18n.js';
 
 export class BatchDialog {
   /**
@@ -38,6 +39,10 @@ export class BatchDialog {
 
     this.buildDOM();
     this.bindEvents();
+    watchLanguage(this.container, () => {
+      this.updateFooterHint();
+      this.updateCountsAndBadge();
+    });
   }
 
   buildDOM() {
@@ -53,10 +58,10 @@ export class BatchDialog {
                 <path d="M7 17h11a2 2 0 0 0 2-2V7" fill="none" stroke="currentColor" stroke-width="2"></path>
                 <polyline points="13 7 16 10 13 13" fill="none" stroke="currentColor" stroke-width="2"></polyline>
               </svg>
-              <h3 class="batch-title" id="batch-title">Toplu Görsel Dönüştürücü</h3>
-              <span class="batch-count-badge" id="batch-total-badge">0 Görsel</span>
+              <h3 class="batch-title" id="batch-title" data-i18n="batch.title">Toplu görsel dönüştürücü</h3>
+              <span class="batch-count-badge" id="batch-total-badge">0</span>
             </div>
-            <button class="batch-close-btn" id="batch-btn-close" title="Kapat (ESC)">&times;</button>
+            <button class="batch-close-btn" id="batch-btn-close" data-i18n-title="common.closeEsc" title="Kapat (ESC)">&times;</button>
           </div>
 
           <!-- Content: Step 1 Configuration View -->
@@ -65,23 +70,23 @@ export class BatchDialog {
             <!-- Source Filter Chips & Add Button -->
             <div class="batch-section">
               <div class="batch-section-header">
-                <span class="batch-section-label">Kaynak Dosyalar</span>
+                <span class="batch-section-label" data-i18n="batch.source">Kaynak dosyalar</span>
                 <button type="button" class="batch-add-files-btn" id="batch-btn-add-files">
                   <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  <span>Dosya Ekle...</span>
+                  <span data-i18n="batch.addFiles">Dosya ekle...</span>
                 </button>
               </div>
               <div class="batch-filter-pills" id="batch-filter-pills">
-                <button type="button" class="batch-filter-pill active" data-filter="all">Tümü (<span id="cnt-all">0</span>)</button>
+                <button type="button" class="batch-filter-pill active" data-filter="all"><span data-i18n="batch.all">Tümü</span> (<span id="cnt-all">0</span>)</button>
                 <button type="button" class="batch-filter-pill" data-filter="heic">HEIC (<span id="cnt-heic">0</span>)</button>
                 <button type="button" class="batch-filter-pill" data-filter="raw">RAW (<span id="cnt-raw">0</span>)</button>
-                <button type="button" class="batch-filter-pill" data-filter="standard">Standart (<span id="cnt-standard">0</span>)</button>
+                <button type="button" class="batch-filter-pill" data-filter="standard"><span data-i18n="batch.standard">Standart</span> (<span id="cnt-standard">0</span>)</button>
               </div>
             </div>
 
             <!-- Target Format & Quality Slider -->
             <div class="batch-section">
-              <span class="batch-section-label">Hedef Çıktı Formatı</span>
+              <span class="batch-section-label" data-i18n="batch.target">Hedef biçim</span>
               <div class="batch-format-row">
                 <div class="batch-format-pills" id="batch-format-pills">
                   <button type="button" class="format-pill active" data-format="jpeg">JPEG</button>
@@ -90,7 +95,7 @@ export class BatchDialog {
                 </div>
                 <div class="batch-quality-box" id="batch-quality-box">
                   <div class="batch-quality-header">
-                    <span class="batch-quality-label">Kalite:</span>
+                    <span class="batch-quality-label" data-i18n="batch.quality">Kalite</span>
                     <span class="batch-quality-val" id="batch-quality-val">90%</span>
                   </div>
                   <input type="range" class="batch-slider" id="batch-quality-slider" min="10" max="100" value="90">
@@ -100,17 +105,17 @@ export class BatchDialog {
 
             <!-- Resize Engine -->
             <div class="batch-section">
-              <span class="batch-section-label">Boyutlandırma & Çözünürlük</span>
+              <span class="batch-section-label" data-i18n="batch.resize">Boyut ve çözünürlük</span>
               <div class="batch-resize-row">
                 <select class="batch-select" id="batch-resize-select">
-                  <option value="original" selected>Orijinal Boyut (Değiştirme)</option>
-                  <option value="scale-75">%75 Ölçeklendir</option>
-                  <option value="scale-50">%50 Ölçeklendir</option>
-                  <option value="scale-25">%25 Ölçeklendir</option>
-                  <option value="fit-1080">Full HD (Maks. 1920 px)</option>
-                  <option value="fit-1440">2K QHD (Maks. 2560 px)</option>
-                  <option value="fit-4k">4K UHD (Maks. 3840 px)</option>
-                  <option value="custom-edge">Özel Maksimum Kenar...</option>
+                  <option value="original" selected data-i18n="batch.resizeOriginal">Orijinal boyut</option>
+                  <option value="scale-75" data-i18n="batch.resize75">%75 ölçek</option>
+                  <option value="scale-50" data-i18n="batch.resize50">%50 ölçek</option>
+                  <option value="scale-25" data-i18n="batch.resize25">%25 ölçek</option>
+                  <option value="fit-1080" data-i18n="batch.resize1080">Full HD (en fazla 1920 px)</option>
+                  <option value="fit-1440" data-i18n="batch.resize1440">2K QHD (en fazla 2560 px)</option>
+                  <option value="fit-4k" data-i18n="batch.resize4k">4K UHD (en fazla 3840 px)</option>
+                  <option value="custom-edge" data-i18n="batch.resizeCustom">Özel en uzun kenar...</option>
                 </select>
                 <input type="number" class="batch-custom-edge-input" id="batch-custom-edge" placeholder="1920" min="100" max="16000" style="display: none;">
               </div>
@@ -118,19 +123,19 @@ export class BatchDialog {
 
             <!-- Destination Folder -->
             <div class="batch-section">
-              <span class="batch-section-label">Hedef Klasör</span>
+              <span class="batch-section-label" data-i18n="batch.dest">Hedef klasör</span>
               <div class="batch-dest-options">
                 <label class="batch-radio-label">
                   <input type="radio" name="batch-dest" value="subfolder" checked id="dest-radio-subfolder">
-                  <span>Mevcut klasörde <code>/Vuno_Exports/</code> oluştur</span>
+                  <span data-i18n="batch.destSub">Bu klasörde /Vuno_Exports/ oluştur</span>
                 </label>
                 <label class="batch-radio-label">
                   <input type="radio" name="batch-dest" value="custom" id="dest-radio-custom">
-                  <span>Özel Klasör:</span>
+                  <span data-i18n="batch.destCustom">Özel klasör</span>
                 </label>
                 <div class="batch-custom-dir-row" id="batch-custom-dir-row" style="display: none;">
-                  <input type="text" class="batch-dir-input" id="batch-dir-input" readonly placeholder="Henüz bir klasör seçilmedi">
-                  <button type="button" class="batch-browse-btn" id="batch-btn-browse-dir">Gözat...</button>
+                  <input type="text" class="batch-dir-input" id="batch-dir-input" readonly data-i18n-placeholder="batch.destEmpty" placeholder="Henüz klasör seçilmedi">
+                  <button type="button" class="batch-browse-btn" id="batch-btn-browse-dir" data-i18n="batch.browse">Gözat...</button>
                 </div>
               </div>
             </div>
@@ -138,8 +143,8 @@ export class BatchDialog {
             <!-- Privacy & Notice Box -->
             <div class="batch-privacy-box">
               <svg viewBox="0 0 24 24" class="privacy-icon"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
-              <div class="privacy-desc">
-                <strong>Gizlilik Koruması:</strong> Çıktılardan GPS koordinatları ve cihaz seri numaraları otomatik arındırılır. Orijinal dosyalarınız asla silinmez veya üzerine yazılmaz.
+              <div class="privacy-desc" data-i18n="batch.privacy">
+                Gizlilik: GPS ve cihaz bilgisi çıktıdan silinir. Orijinal dosyalar silinmez ve üzerine yazılmaz.
               </div>
             </div>
 
@@ -157,23 +162,23 @@ export class BatchDialog {
               <div class="batch-progress-bar-track">
                 <div class="batch-progress-bar-fill" id="batch-progress-fill" style="width: 0%;"></div>
               </div>
-              <div class="batch-current-file" id="batch-current-file">İşleniyor...</div>
+              <div class="batch-current-file" id="batch-current-file" data-i18n="batch.working">İşleniyor...</div>
               
               <div class="batch-stats-grid">
                 <div class="batch-stat-card">
-                  <span class="stat-label">İşlenen</span>
+                  <span class="stat-label" data-i18n="batch.processed">İşlenen</span>
                   <span class="stat-value" id="batch-stat-count">0 / 0</span>
                 </div>
                 <div class="batch-stat-card">
-                  <span class="stat-label">Ortalama Hız</span>
+                  <span class="stat-label" data-i18n="batch.speed">Ortalama hız</span>
                   <span class="stat-value" id="batch-stat-speed">- ms/dosya</span>
                 </div>
                 <div class="batch-stat-card">
-                  <span class="stat-label">Yazılan Boyut</span>
+                  <span class="stat-label" data-i18n="batch.written">Yazılan boyut</span>
                   <span class="stat-value" id="batch-stat-bytes">0 MB</span>
                 </div>
                 <div class="batch-stat-card">
-                  <span class="stat-label">Tahmini Kalan</span>
+                  <span class="stat-label" data-i18n="batch.remaining">Kalan süre</span>
                   <span class="stat-value" id="batch-stat-remaining">-</span>
                 </div>
               </div>
@@ -186,24 +191,24 @@ export class BatchDialog {
               <div class="batch-success-icon-wrap">
                 <svg viewBox="0 0 24 24" class="batch-success-icon"><polyline points="20 6 9 17 4 12"></polyline></svg>
               </div>
-              <h4 class="batch-complete-title">Dönüştürme Tamamlandı!</h4>
+              <h4 class="batch-complete-title" data-i18n="batch.doneTitle">Dönüştürme bitti</h4>
               <p class="batch-complete-subtitle" id="batch-complete-subtitle">Tüm görseller başarıyla dışa aktarıldı.</p>
               
               <div class="batch-summary-box">
                 <div class="summary-item">
-                  <span class="summary-label">Başarılı:</span>
+                  <span class="summary-label" data-i18n="batch.success">Başarılı</span>
                   <span class="summary-val text-success" id="batch-summary-success">0</span>
                 </div>
                 <div class="summary-item">
-                  <span class="summary-label">Hatalı / Atlanan:</span>
+                  <span class="summary-label" data-i18n="batch.failed">Hatalı veya atlanan</span>
                   <span class="summary-val text-muted" id="batch-summary-failed">0</span>
                 </div>
                 <div class="summary-item">
-                  <span class="summary-label">Toplam Yazılan:</span>
+                  <span class="summary-label" data-i18n="batch.totalWritten">Toplam yazılan</span>
                   <span class="summary-val" id="batch-summary-bytes">0 MB</span>
                 </div>
                 <div class="summary-item">
-                  <span class="summary-label">Toplam Süre:</span>
+                  <span class="summary-label" data-i18n="batch.duration">Toplam süre</span>
                   <span class="summary-val" id="batch-summary-duration">0 sn</span>
                 </div>
               </div>
@@ -216,22 +221,22 @@ export class BatchDialog {
               <span class="batch-footer-hint" id="batch-footer-hint">Seçili format: JPEG (%90 kalite)</span>
             </div>
             <div class="footer-right" id="batch-footer-btns-config">
-              <button type="button" class="batch-btn btn-secondary" id="batch-btn-cancel">Vazgeç</button>
+              <button type="button" class="batch-btn btn-secondary" id="batch-btn-cancel" data-i18n="common.cancel">Vazgeç</button>
               <button type="button" class="batch-btn btn-primary" id="batch-btn-start">
                 <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                <span id="batch-btn-start-text">Dönüştürmeyi Başlat</span>
+                <span id="batch-btn-start-text" data-i18n="batch.startPlain">Dönüştürmeyi başlat</span>
               </button>
             </div>
             <div class="footer-right" id="batch-footer-btns-progress" style="display: none;">
-              <button type="button" class="batch-btn btn-danger" id="batch-btn-abort">İptal Et</button>
+              <button type="button" class="batch-btn btn-danger" id="batch-btn-abort" data-i18n="batch.cancelRun">İptal et</button>
             </div>
             <div class="footer-right" id="batch-footer-btns-complete" style="display: none;">
-              <button type="button" class="batch-btn btn-secondary" id="batch-btn-new">Yeni Dönüştürme</button>
+              <button type="button" class="batch-btn btn-secondary" id="batch-btn-new" data-i18n="batch.again">Yeni dönüştürme</button>
               <button type="button" class="batch-btn btn-primary" id="batch-btn-reveal">
                 <svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"></path></svg>
-                Klasörde Göster
+                <span data-i18n="batch.reveal">Klasörde göster</span>
               </button>
-              <button type="button" class="batch-btn btn-secondary" id="batch-btn-done">Kapat</button>
+              <button type="button" class="batch-btn btn-secondary" id="batch-btn-done" data-i18n="common.close">Kapat</button>
             </div>
           </div>
 
@@ -434,9 +439,9 @@ export class BatchDialog {
   updateFooterHint() {
     if (!this.footerHint) return;
     const fmtText = this.targetFormat.toUpperCase();
-    const qText = this.targetFormat === 'png' ? 'Kayıpsız' : `%${this.quality} kalite`;
+    const qText = this.targetFormat === 'png' ? t('batch.lossless') : t('batch.qualityShort', { quality: this.quality });
     const resizeText = this.resizeSelect?.options[this.resizeSelect.selectedIndex]?.text || '';
-    this.footerHint.textContent = `Çıktı: ${fmtText} (${qText}) • ${resizeText}`;
+    this.footerHint.textContent = t('batch.footer', { format: fmtText, quality: qText, resize: resizeText });
   }
 
   getAllMergedFiles() {
@@ -468,10 +473,10 @@ export class BatchDialog {
 
     const currentSelected = this.getSelectedFiles();
     if (this.totalBadge) {
-      this.totalBadge.textContent = `${currentSelected.length} Görsel Seçili`;
+      this.totalBadge.textContent = t('batch.count', { count: currentSelected.length });
     }
     if (this.btnStartText) {
-      this.btnStartText.textContent = `Dönüştürmeyi Başlat (${currentSelected.length} Görsel)`;
+      this.btnStartText.textContent = t('batch.start', { count: currentSelected.length });
     }
     if (this.btnStart) {
       this.btnStart.disabled = currentSelected.length === 0;
@@ -515,16 +520,16 @@ export class BatchDialog {
 
     this.isConverting = false;
 
-    if (this.summarySuccess) this.summarySuccess.textContent = `${stats.successCount} görsel`;
-    if (this.summaryFailed) this.summaryFailed.textContent = `${stats.failedCount} görsel`;
+    if (this.summarySuccess) this.summarySuccess.textContent = t('batch.imagesUnit', { count: stats.successCount });
+    if (this.summaryFailed) this.summaryFailed.textContent = t('batch.imagesUnit', { count: stats.failedCount });
     if (this.summaryBytes) this.summaryBytes.textContent = `${(stats.totalBytes / (1024 * 1024)).toFixed(1)} MB`;
-    if (this.summaryDuration) this.summaryDuration.textContent = `${(stats.totalDurationMs / 1000).toFixed(1)} sn`;
+    if (this.summaryDuration) this.summaryDuration.textContent = t('batch.seconds', { value: (stats.totalDurationMs / 1000).toFixed(1) });
 
     if (this.completeSubtitle) {
       if (stats.failedCount > 0) {
-        this.completeSubtitle.textContent = `${stats.successCount} görsel dönüştürüldü, ${stats.failedCount} görselde hata oluştu.`;
+        this.completeSubtitle.textContent = t('batch.doneMixed', { ok: stats.successCount, bad: stats.failedCount });
       } else {
-        this.completeSubtitle.textContent = `Toplam ${stats.successCount} görsel başarıyla dışa aktarıldı.`;
+        this.completeSubtitle.textContent = t('batch.doneOk', { ok: stats.successCount });
       }
     }
   }
@@ -579,13 +584,13 @@ export class BatchDialog {
   async executeBatch() {
     const selectedFiles = this.getSelectedFiles();
     if (selectedFiles.length === 0) {
-      this.showError('Dönüştürülecek en az bir görsel seçmelisiniz.');
+      this.showError(t('batch.needOne'));
       return;
     }
 
     const api = window.vunoAPI;
     if (!api || typeof api.saveExportedFile !== 'function') {
-      this.showError('Sistem dışa aktarma servisi kullanılamıyor.');
+      this.showError(t('batch.noExport'));
       return;
     }
 
@@ -593,7 +598,7 @@ export class BatchDialog {
     let outputDir = '';
     if (this.destinationMode === 'custom') {
       if (!this.customOutputDir) {
-        this.showError('Lütfen bir hedef klasör seçin veya varsayılan alt dizin seçeneğini kullanın.');
+        this.showError(t('batch.needFolder'));
         return;
       }
       outputDir = this.customOutputDir;
@@ -601,7 +606,7 @@ export class BatchDialog {
       // Subfolder in active directory
       const baseDir = this.activeDirectory || (selectedFiles[0] ? selectedFiles[0].path.split(/[\\/]/).slice(0, -1).join('/') : '');
       if (!baseDir) {
-        this.showError('Mevcut klasör yolu tespit edilemedi. Lütfen özel bir klasör seçin.');
+        this.showError(t('batch.noDir'));
         return;
       }
       outputDir = `${baseDir}/Vuno_Exports`;
@@ -628,7 +633,7 @@ export class BatchDialog {
         onItemStart: (item, index, total) => {
           const fileName = item.path.split(/[\\/]/).pop();
           if (this.currentFile) {
-            this.currentFile.textContent = `[${index + 1} / ${total}] ${fileName} dönüştürülüyor...`;
+            this.currentFile.textContent = t('batch.converting', { index: index + 1, total, name: fileName });
           }
         },
         onProgress: (prog) => {
@@ -638,10 +643,10 @@ export class BatchDialog {
           if (this.statBytes) this.statBytes.textContent = `${(prog.totalBytes / (1024 * 1024)).toFixed(1)} MB`;
 
           const avgMs = Math.round(prog.elapsedMs / prog.current);
-          if (this.statSpeed) this.statSpeed.textContent = `${avgMs} ms/dosya`;
+          if (this.statSpeed) this.statSpeed.textContent = t('batch.msEach', { value: avgMs });
 
           const remSec = Math.max(0, Math.ceil(prog.remainingMs / 1000));
-          if (this.statRemaining) this.statRemaining.textContent = remSec > 0 ? `~${remSec} sn` : 'Tamamlanıyor...';
+          if (this.statRemaining) this.statRemaining.textContent = remSec > 0 ? t('batch.remSec', { value: remSec }) : t('batch.finishing');
         },
       });
 
@@ -657,7 +662,7 @@ export class BatchDialog {
 
     } catch (err) {
       this.showConfigView();
-      this.showError(`Toplu dönüştürme hatası: ${err.message}`);
+      this.showError(t('batch.error', { message: err.message }));
     }
   }
 }

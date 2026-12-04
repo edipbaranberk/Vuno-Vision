@@ -6,6 +6,8 @@
  * 4. Sistem Kısayolları Kılavuzu
  */
 
+import { t, toolLabel, applyShell, onLanguageChange, setLanguage } from '../core/i18n.js';
+
 export const TOOLBAR_ITEMS = [
   { 
     id: 'hud-snip', 
@@ -15,7 +17,7 @@ export const TOOLBAR_ITEMS = [
     name: 'Ekran Kes - Kaydet', 
     desc: 'Bölgesel alıntı ve video kaydı',
     defaultHud: false,
-    defaultTop: true
+    defaultTop: false
   },
   { 
     id: 'hud-pin', 
@@ -25,7 +27,7 @@ export const TOOLBAR_ITEMS = [
     name: 'İğnele (PiP)', 
     desc: 'Masaüstüne sabitleme',
     defaultHud: false,
-    defaultTop: true
+    defaultTop: false
   },
   { 
     id: 'hud-compress', 
@@ -35,17 +37,7 @@ export const TOOLBAR_ITEMS = [
     name: 'Sıkıştır', 
     desc: 'Boyut optimize et',
     defaultHud: false,
-    defaultTop: true
-  },
-  { 
-    id: 'hud-cutout', 
-    targetIds: ['hud-cutout'], 
-    icon: '✂', 
-    svg: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/>',
-    name: 'Konu Ayıkla', 
-    desc: 'Arka planı temizle',
-    defaultHud: false,
-    defaultTop: true
+    defaultTop: false
   },
   { 
     id: 'hud-crop', 
@@ -121,10 +113,10 @@ export const TOOLBAR_ITEMS = [
     id: 'hud-upload', 
     targetIds: ['hud-upload'], 
     icon: '☁', 
-    svg: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 12 12 16"/><polyline points="9 13 12 10 15 13"/>',
+    svg: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="12 13 12 7"/><polyline points="9 10 12 7 15 10"/>',
     name: 'Hızlı Yükle', 
-    desc: 'Buluta yükleyip link al',
-    defaultHud: false,
+    desc: 'Buluta yükleyip linki panoya kopyala',
+    defaultHud: true,
     defaultTop: false
   },
   { 
@@ -232,7 +224,26 @@ export const TOOLBAR_ITEMS = [
 export function getToolbarSettings() {
   try {
     const raw = localStorage.getItem('vuno_toolbar_settings_v2');
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (!parsed.hud) parsed.hud = {};
+      // Existing layouts were saved before Hızlı Yükle sat on the bar. Show it once.
+      if (!parsed._quickUploadShown) {
+        parsed.hud['hud-upload'] = true;
+        parsed._quickUploadShown = true;
+        saveToolbarSettings(parsed);
+      }
+      // Clear default top-bar shortcuts once so the titlebar stays clean by default.
+      if (!parsed._topBarDefaultClearedV2) {
+        parsed.top = {};
+        for (const item of TOOLBAR_ITEMS) {
+          parsed.top[item.id] = false;
+        }
+        parsed._topBarDefaultClearedV2 = true;
+        saveToolbarSettings(parsed);
+      }
+      return parsed;
+    }
   } catch (_) {}
 
   const hud = {};
@@ -310,10 +321,12 @@ export function applyToolbarSettings(settings = null) {
       btn.type = 'button';
       btn.className = 'titlebar-quick-btn';
       btn.id = `btn-quick-${item.id}`;
-      btn.title = item.name + (item.desc ? ` (${item.desc})` : '');
+      const name = toolLabel(item.id, 'name');
+      const desc = toolLabel(item.id, 'desc');
+      btn.title = desc ? `${name} (${desc})` : name;
       btn.innerHTML = `
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${item.svg}</svg>
-        <span>${item.name}</span>
+        <span>${name}</span>
       `;
 
       btn.addEventListener('click', (e) => {
@@ -347,6 +360,12 @@ export class WinIntegrationDialog {
     this.renderDom();
     this.bindEvents();
     applyToolbarSettings(this.toolbarSettings);
+    this.onLanguage = onLanguageChange(() => {
+      applyShell();
+      this.renderToolbarGrid();
+      applyToolbarSettings(this.toolbarSettings);
+      this.paintDynamicLabels();
+    });
   }
 
   renderDom() {
@@ -361,28 +380,41 @@ export class WinIntegrationDialog {
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
               </svg>
               <div>
-                <h2 class="win-dialog-title">Ayarlar & Kişiselleştirme</h2>
-                <p class="win-dialog-subtitle">Araç çubukları, kısayollar ve sistem entegrasyonu</p>
+                <h2 class="win-dialog-title" data-i18n="settings.title">Ayarlar ve Kişiselleştirme</h2>
+                <p class="win-dialog-subtitle" data-i18n="settings.subtitle">Araç çubukları, kısayollar ve sistem entegrasyonu</p>
               </div>
             </div>
-            <button type="button" class="win-dialog-close" id="btn-close-win-dialog" title="Kapat (ESC)">&times;</button>
+            <button type="button" class="win-dialog-close" id="btn-close-win-dialog" data-i18n-title="settings.close" title="Kapat (ESC)">&times;</button>
           </div>
 
           <!-- Body Cards -->
           <div class="win-dialog-body">
+            <div class="win-feature-card">
+              <div class="win-card-info">
+                <div class="win-card-title" data-i18n="settings.languageTitle">Dil</div>
+                <div class="win-card-desc" data-i18n="settings.languageDesc">Arayüz dili hemen değişir ve bu bilgisayarda hatırlanır.</div>
+              </div>
+              <div class="win-card-action">
+                <div class="lang-switch" role="group" aria-label="Language">
+                  <button type="button" class="lang-btn" data-lang="tr">Türkçe</button>
+                  <button type="button" class="lang-btn" data-lang="en">English</button>
+                </div>
+              </div>
+            </div>
+
             <!-- Toolbar & Titlebar Customization Card -->
             <div class="win-feature-card win-toolbar-card">
               <div class="win-card-info" style="width: 100%;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
-                  <div class="win-card-title" style="margin-bottom: 0;">🎨 Araç Çubukları Kişiselleştirme (Alt HUD & Üst Başlık)</div>
+                  <div class="win-card-title" style="margin-bottom: 0;" data-i18n="settings.toolbarTitle">Araç Çubukları</div>
                   <div style="display: flex; gap: 6px;">
-                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-essential">⭐ Sade</button>
-                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-all">🌟 Tümü</button>
-                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-reset">🔄 Varsayılan</button>
+                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-essential" data-i18n="settings.presetSimple">Sade</button>
+                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-all" data-i18n="settings.presetAll">Tümü</button>
+                    <button type="button" class="win-preset-btn" id="btn-toolbar-preset-reset" data-i18n="settings.presetDefault">Varsayılan</button>
                   </div>
                 </div>
-                <div class="win-card-desc">
-                  İstediğiniz aracı <b>[⬇ Alt]</b> çubuğa ekleyebilir, <b>[⬆ Üst]</b> başlık çubuğuna taşıyabilir veya her ikisinden de kaldırabilirsiniz.
+                <div class="win-card-desc" data-i18n="settings.toolbarDesc">
+                  Bir aracı alt çubuğa ekleyin, üst başlığa taşıyın ya da ikisinden de kaldırın.
                 </div>
                 <div class="toolbar-custom-grid" id="toolbar-custom-grid"></div>
               </div>
@@ -391,12 +423,12 @@ export class WinIntegrationDialog {
             <!-- Context Menu Integration Card -->
             <div class="win-feature-card">
               <div class="win-card-info">
-                <div class="win-card-title">Windows Sağ Tık Menüsü ("Vuno Vision ile Aç")</div>
-                <div class="win-card-desc">Windows Dosya Gezgini'nde herhangi bir görsele veya klasöre sağ tıkladığınızda Vuno Vision seçeneği eklenir. Yönetici izni gerektirmez.</div>
+                <div class="win-card-title" data-i18n="settings.contextTitle">Windows sağ tık menüsü</div>
+                <div class="win-card-desc" data-i18n="settings.contextDesc">Dosya Gezgini'nde bir görsele veya klasöre sağ tıklayınca Vuno Vision seçeneği eklenir. Yönetici izni gerekmez.</div>
               </div>
               <div class="win-card-action">
                 <button type="button" class="win-btn win-btn-primary" id="btn-toggle-context-menu">
-                  <span id="txt-context-menu">Sağ Tık Menüsüne Ekle</span>
+                  <span id="txt-context-menu" data-i18n="settings.contextAdd">Sağ tık menüsüne ekle</span>
                 </button>
               </div>
             </div>
@@ -404,12 +436,12 @@ export class WinIntegrationDialog {
             <!-- Default Viewer Card -->
             <div class="win-feature-card">
               <div class="win-card-info">
-                <div class="win-card-title">Varsayılan Resim Görüntüleyici</div>
-                <div class="win-card-desc">JPG, PNG, WebP, HEIC, RAW ve tüm formatları çift tıkladığınızda otomatik olarak Vuno Vision ile açmak için sistem kaydını tamamlar.</div>
+                <div class="win-card-title" data-i18n="settings.defaultTitle">Varsayılan resim görüntüleyici</div>
+                <div class="win-card-desc" data-i18n="settings.defaultDesc">JPG, PNG, WebP, HEIC, RAW ve diğer desteklenen dosyalar çift tıklanınca Vuno Vision ile açılsın.</div>
               </div>
               <div class="win-card-action">
                 <button type="button" class="win-btn win-btn-secondary" id="btn-make-default">
-                  <span>Varsayılan Yap</span>
+                  <span data-i18n="settings.makeDefault">Varsayılan yap</span>
                 </button>
               </div>
             </div>
@@ -417,12 +449,12 @@ export class WinIntegrationDialog {
             <!-- Startup Integration Card -->
             <div class="win-feature-card">
               <div class="win-card-info">
-                <div class="win-card-title">🚀 Windows ile Otomatik Başlat (Sistem Tepsisi)</div>
-                <div class="win-card-desc">Bilgisayarınız açıldığında Vuno Vision arka planda (saat yanında) sessizce başlar. Ekran kesme kısayol tuşları (PrtScn / Ctrl+Shift+S / INS) her zaman anında hazır olur.</div>
+                <div class="win-card-title" data-i18n="settings.startupTitle">Windows ile otomatik başlat</div>
+                <div class="win-card-desc" data-i18n="settings.startupDesc">Bilgisayar açılınca Vuno Vision sistem tepsisinde sessizce başlar. Ekran kesme kısayolları hazır kalır.</div>
               </div>
               <div class="win-card-action">
                 <button type="button" class="win-btn win-btn-secondary" id="btn-toggle-startup">
-                  <span id="txt-startup">Kontrol Ediliyor...</span>
+                  <span id="txt-startup" data-i18n="settings.checking">Kontrol ediliyor...</span>
                 </button>
               </div>
             </div>
@@ -430,8 +462,8 @@ export class WinIntegrationDialog {
             <!-- Update Card -->
             <div class="win-feature-card win-update-card">
               <div class="win-card-info" style="width: 100%;">
-                <div class="win-card-title">🔄 Güncellemeler</div>
-                <div class="win-card-desc" id="update-status-text">Mevcut sürüm okunuyor...</div>
+                <div class="win-card-title" data-i18n="settings.updatesTitle">Güncellemeler</div>
+                <div class="win-card-desc" id="update-status-text" data-i18n="settings.versionReading">Mevcut sürüm okunuyor...</div>
                 <div class="update-progress-track" id="update-progress-track" style="display: none;">
                   <div class="update-progress-bar" id="update-progress-bar"></div>
                 </div>
@@ -439,7 +471,24 @@ export class WinIntegrationDialog {
               </div>
               <div class="win-card-action">
                 <button type="button" class="win-btn win-btn-primary" id="btn-check-updates">
-                  <span id="txt-check-updates">Güncellemeyi Kontrol Et</span>
+                  <span id="txt-check-updates" data-i18n="settings.checkUpdates">Güncellemeyi kontrol et</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Optional Local AI Pack Card -->
+            <div class="win-feature-card win-ai-pack-card">
+              <div class="win-card-info" style="width: 100%;">
+                <div class="win-card-title" data-i18n="settings.aiPackTitle">İsteğe Bağlı Yerel AI Paketi</div>
+                <div class="win-card-desc" data-i18n="settings.aiPackDesc">Ana kurulumu (~84 MB) hafif tutmak için gelişmiş yerel yapay zeka modelleri ayrı olarak indirilir ve yalnızca cihazınızda çalışır.</div>
+                <div class="win-card-desc" id="ai-pack-status-text" style="margin-top: 6px; color: #93c5fd;" data-i18n="settings.aiPackNotInstalled">Yüklü değil — isteğe bağlı olarak indirilebilir.</div>
+                <div class="update-progress-track" id="ai-pack-progress-track" style="display: none;">
+                  <div class="update-progress-bar" id="ai-pack-progress-bar"></div>
+                </div>
+              </div>
+              <div class="win-card-action">
+                <button type="button" class="win-btn win-btn-primary" id="btn-ai-pack-action">
+                  <span id="txt-ai-pack-action" data-i18n="settings.aiPackDownload">AI Paketini İndir</span>
                 </button>
               </div>
             </div>
@@ -447,23 +496,23 @@ export class WinIntegrationDialog {
             <!-- Screen Snipping & Save Location Card -->
             <div class="win-feature-card win-snip-folder-card">
               <div class="win-card-info" style="width: 100%;">
-                <div class="win-card-title">💾 Ekran Kırpma & Kayıt Konumu (Farklı Kaydet)</div>
-                <div class="win-card-desc">
-                  Ekran kesme aracında (Ctrl+Shift+S / INS) <b>"Farklı Kaydet"</b> butonuna tıklandığında veya ekran kayıtlarında varsayılan olarak açılacak hedef klasör.
+                <div class="win-card-title" data-i18n="settings.folderTitle">Ekran kırpma kayıt klasörü</div>
+                <div class="win-card-desc" data-i18n="settings.folderDesc">
+                  Ekran kesme aracında Farklı Kaydet seçilince veya kayıt alınırken açılacak klasör.
                 </div>
                 
                 <div class="snip-folder-row" style="display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
-                  <div class="snip-folder-pill" id="snip-folder-display" style="flex: 1; min-width: 220px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 7px 12px; font-family: monospace; font-size: 12px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Mevcut Kayıt Dizini">
+                  <div class="snip-folder-pill" id="snip-folder-display" data-i18n="settings.folderLoading" data-i18n-title="settings.folderCurrent" style="flex: 1; min-width: 220px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 7px 12px; font-family: monospace; font-size: 12px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Geçerli kayıt klasörü">
                     Yükleniyor...
                   </div>
                   <button type="button" class="win-btn win-btn-secondary" id="btn-select-snip-folder" style="white-space: nowrap;">
-                    <span>📁 Klasör Seç</span>
+                    <span data-i18n="settings.chooseFolder">Klasör seç</span>
                   </button>
-                  <button type="button" class="win-btn win-btn-ghost" id="btn-open-snip-folder" style="white-space: nowrap;" title="Klasörü Dosya Gezgini'nde Aç">
-                    <span>📂 Aç</span>
+                  <button type="button" class="win-btn win-btn-ghost" id="btn-open-snip-folder" data-i18n-title="settings.openFolderTitle" style="white-space: nowrap;" title="Klasörü Dosya Gezgini'nde aç">
+                    <span data-i18n="settings.openFolder">Aç</span>
                   </button>
-                  <button type="button" class="win-btn win-btn-ghost" id="btn-reset-snip-folder" style="white-space: nowrap;" title="Varsayılan Vuno Screenshots klasörüne sıfırla">
-                    <span>🔄 Sıfırla</span>
+                  <button type="button" class="win-btn win-btn-ghost" id="btn-reset-snip-folder" data-i18n-title="settings.resetFolderTitle" style="white-space: nowrap;" title="Varsayılan Vuno Screenshots klasörüne dön">
+                    <span data-i18n="settings.resetFolder">Sıfırla</span>
                   </button>
                 </div>
               </div>
@@ -472,19 +521,19 @@ export class WinIntegrationDialog {
             <!-- Snipping Tool & Clipboard Guide Card -->
             <div class="win-feature-card win-guide-card">
               <div class="win-card-info">
-                <div class="win-card-title">✂️ Kısayol Tuşları Kılavuzu</div>
+                <div class="win-card-title" data-i18n="settings.shortcutsTitle">Kısayol tuşları</div>
                 <div class="win-shortcuts-grid">
                   <div class="shortcut-item">
-                    <kbd>INS</kbd> veya <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> veya <kbd>PrtScn</kbd>
-                    <span>Anında Ekran Kesme & MP4 Video Kaydetme Aracı</span>
+                    <kbd>INS</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> / <kbd>PrtScn</kbd>
+                    <span data-i18n="settings.shortcutSnip">Ekran kesme ve video kaydı</span>
                   </div>
                   <div class="shortcut-item">
                     <kbd>Ctrl</kbd> + <kbd>V</kbd>
-                    <span>Panodaki Görseli Doğrudan Tuvale Yapıştır</span>
+                    <span data-i18n="settings.shortcutPaste">Panodaki görseli tuvale yapıştır</span>
                   </div>
                   <div class="shortcut-item">
                     <kbd>Ctrl</kbd> + <kbd>C</kbd>
-                    <span>Kırpılmış/Düzenlenmiş Görseli Panoya Kopyala</span>
+                    <span data-i18n="settings.shortcutCopy">Düzenlenmiş görseli panoya kopyala</span>
                   </div>
                 </div>
               </div>
@@ -493,16 +542,15 @@ export class WinIntegrationDialog {
             <!-- About, License & Privacy Card -->
             <div class="win-feature-card win-about-card">
               <div class="win-card-info" style="width: 100%;">
-                <div class="win-card-title">📜 Hakkında, Lisans & Gizlilik</div>
-                <div class="win-card-desc">
-                  <b>Vuno Vision v1.0.2</b> • &copy; 2026 Vunera. Tüm hakları saklıdır.
+                <div class="win-card-title" data-i18n="settings.aboutTitle">Hakkında, lisans ve gizlilik</div>
+                <div class="win-card-desc" data-i18n-html="settings.aboutBody">
+                  <b>Vuno Vision v1.0.5</b> · © 2026 Vunera. Tüm hakları saklıdır.
                   <br>
-                  Bu yazılım tescilli kapalı kaynak ve <b>tamamen ücretsiz (Freeware EULA)</b> olarak sunulmaktadır.
-                  Görselleriniz hiçbir harici sunucuya iletilmez, %100 yerel cihazınızda işlenir.
+                  Bu yazılım kapalı kaynak ve ücretsizdir. Görselleriniz harici bir sunucuya gönderilmez; işlem bu bilgisayarda yapılır.
                 </div>
                 <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
                   <button type="button" class="win-btn win-btn-secondary" id="btn-open-privacy-web">
-                    <span>🌐 Çevrimiçi Gizlilik & Lisans Sözleşmesi (EULA)</span>
+                    <span data-i18n="settings.privacy">Çevrimiçi gizlilik ve lisans sözleşmesi</span>
                   </button>
                 </div>
               </div>
@@ -511,8 +559,8 @@ export class WinIntegrationDialog {
 
           <!-- Footer -->
           <div class="win-dialog-footer">
-            <span class="win-footer-hint">Tüm ayarlar doğrudan kendi bilgisayarınızda yerel olarak çalışır</span>
-            <button type="button" class="win-btn win-btn-ghost" id="btn-done-win-dialog">Tamam</button>
+            <span class="win-footer-hint" data-i18n="settings.footer">Ayarlar bu bilgisayarda yerel olarak durur</span>
+            <button type="button" class="win-btn win-btn-ghost" id="btn-done-win-dialog" data-i18n="settings.done">Tamam</button>
           </div>
         </div>
       </div>
@@ -530,6 +578,11 @@ export class WinIntegrationDialog {
     this.updateProgressTrack = this.container.querySelector('#update-progress-track');
     this.updateProgressBar = this.container.querySelector('#update-progress-bar');
     this.updateNotes = this.container.querySelector('#update-notes');
+    this.btnAiPackAction = this.container.querySelector('#btn-ai-pack-action');
+    this.txtAiPackAction = this.container.querySelector('#txt-ai-pack-action');
+    this.aiPackStatusText = this.container.querySelector('#ai-pack-status-text');
+    this.aiPackProgressTrack = this.container.querySelector('#ai-pack-progress-track');
+    this.aiPackProgressBar = this.container.querySelector('#ai-pack-progress-bar');
     this.toolbarGrid = this.container.querySelector('#toolbar-custom-grid');
     this.btnPresetEssential = this.container.querySelector('#btn-toolbar-preset-essential');
     this.btnPresetAll = this.container.querySelector('#btn-toolbar-preset-all');
@@ -550,9 +603,10 @@ export class WinIntegrationDialog {
         if (saved) localStorage.setItem('vuno_snip_save_folder', saved);
       } catch (_) {}
     }
+    this.folderPath = saved || '';
     if (this.snipFolderDisplay) {
-      this.snipFolderDisplay.textContent = saved || 'Belirtilmedi';
-      this.snipFolderDisplay.title = saved || '';
+      this.snipFolderDisplay.textContent = this.folderPath || t('settings.folderUnset');
+      this.snipFolderDisplay.title = this.folderPath || t('settings.folderCurrent');
     }
   }
 
@@ -568,11 +622,12 @@ export class WinIntegrationDialog {
         const folder = await this.api.selectExportFolder(current);
         if (folder) {
           localStorage.setItem('vuno_snip_save_folder', folder);
+          this.folderPath = folder;
           if (this.snipFolderDisplay) {
             this.snipFolderDisplay.textContent = folder;
             this.snipFolderDisplay.title = folder;
           }
-          this.onToast?.(`Ekran kırpma kayıt konumu güncellendi: ${folder}`);
+          this.onToast?.(t('settings.toastFolder', { folder }));
         }
       }
     });
@@ -589,11 +644,12 @@ export class WinIntegrationDialog {
         const def = await this.api.getDefaultSnipFolder();
         if (def) {
           localStorage.setItem('vuno_snip_save_folder', def);
+          this.folderPath = def;
           if (this.snipFolderDisplay) {
             this.snipFolderDisplay.textContent = def;
             this.snipFolderDisplay.title = def;
           }
-          this.onToast?.('Ekran alıntısı kayıt konumu varsayılana sıfırlandı.');
+          this.onToast?.(t('settings.toastFolderReset'));
         }
       }
     });
@@ -606,33 +662,44 @@ export class WinIntegrationDialog {
       if (this.isOpen && e.key === 'Escape') this.close();
     });
 
-    // Populate toolbar chips with dual Alt / Üst toggle buttons
-    if (this.toolbarGrid) {
-      this.toolbarGrid.innerHTML = TOOLBAR_ITEMS.map(item => {
-        const isHud = !!(this.toolbarSettings.hud && this.toolbarSettings.hud[item.id]);
-        const isTop = !!(this.toolbarSettings.top && this.toolbarSettings.top[item.id]);
-        return `
-          <div class="toolbar-chip ${isHud || isTop ? 'has-active' : ''}" data-id="${item.id}">
-            <span class="toolbar-chip-icon">${item.icon}</span>
-            <div class="toolbar-chip-text">
-              <span class="toolbar-chip-name">${item.name}</span>
-              <span class="toolbar-chip-desc">${item.desc}</span>
-            </div>
-            <div class="toolbar-chip-switches">
-              <button type="button" class="chip-loc-btn ${isHud ? 'active' : ''}" data-id="${item.id}" data-type="hud" title="Alt Çubukta (HUD) Göster">
-                <span>⬇ Alt</span>
-              </button>
-              ${item.canBeTop !== false ? `
-                <button type="button" class="chip-loc-btn ${isTop ? 'active' : ''}" data-id="${item.id}" data-type="top" title="Üst Çubukta (Kısayollar) Göster">
-                  <span>⬆ Üst</span>
-                </button>
-              ` : ''}
-            </div>
-          </div>
-        `;
-      }).join('');
+    this.container.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+    });
 
-      this.toolbarGrid.querySelectorAll('.chip-loc-btn').forEach(btn => {
+    this.renderToolbarGrid();
+    this.continueBindPresets();
+    applyShell();
+  }
+
+  renderToolbarGrid() {
+    if (!this.toolbarGrid) return;
+    this.toolbarGrid.innerHTML = TOOLBAR_ITEMS.map(item => {
+      const isHud = !!(this.toolbarSettings.hud && this.toolbarSettings.hud[item.id]);
+      const isTop = !!(this.toolbarSettings.top && this.toolbarSettings.top[item.id]);
+      const name = toolLabel(item.id, 'name');
+      const desc = toolLabel(item.id, 'desc');
+      return `
+        <div class="toolbar-chip ${isHud || isTop ? 'has-active' : ''}" data-id="${item.id}">
+          <span class="toolbar-chip-icon">${item.icon}</span>
+          <div class="toolbar-chip-text">
+            <span class="toolbar-chip-name">${name}</span>
+            <span class="toolbar-chip-desc">${desc}</span>
+          </div>
+          <div class="toolbar-chip-switches">
+            <button type="button" class="chip-loc-btn ${isHud ? 'active' : ''}" data-id="${item.id}" data-type="hud" title="${t('settings.bottomTitle')}">
+              <span>⬇ ${t('settings.bottom')}</span>
+            </button>
+            ${item.canBeTop !== false ? `
+              <button type="button" class="chip-loc-btn ${isTop ? 'active' : ''}" data-id="${item.id}" data-type="top" title="${t('settings.topTitle')}">
+                <span>⬆ ${t('settings.top')}</span>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    this.toolbarGrid.querySelectorAll('.chip-loc-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const id = btn.getAttribute('data-id');
@@ -651,12 +718,74 @@ export class WinIntegrationDialog {
           saveToolbarSettings(this.toolbarSettings);
           applyToolbarSettings(this.toolbarSettings);
         });
-      });
-    }
+    });
+  }
 
-    // Presets
+  paintDynamicLabels() {
+    if (this.txtContext) {
+      this.txtContext.textContent = this.contextRegistered ? t('settings.contextRemove') : t('settings.contextAdd');
+    }
+    if (this.txtStartup && this.isStartupEnabled !== undefined) {
+      this.txtStartup.textContent = this.isStartupEnabled ? t('settings.startupOn') : t('settings.startupOff');
+    }
+    if (this.snipFolderDisplay && !this.folderPath) {
+      this.snipFolderDisplay.textContent = t('settings.folderUnset');
+      this.snipFolderDisplay.title = t('settings.folderCurrent');
+    }
+    this.paintUpdate();
+  }
+
+  setUpdateMode(mode, vars = {}) {
+    this.updateMode = mode;
+    this.updateVars = vars;
+    this.paintUpdate();
+  }
+
+  paintUpdate() {
+    if (!this.updateStatusText || !this.txtCheckUpdates) return;
+    const vars = this.updateVars || {};
+    const unknown = t('settings.unknown');
+    switch (this.updateMode) {
+      case 'checking':
+        this.txtCheckUpdates.textContent = t('settings.checking');
+        break;
+      case 'failed':
+        this.updateStatusText.textContent = t('settings.checkFailed', { message: vars.message || unknown });
+        this.txtCheckUpdates.textContent = t('settings.retry');
+        break;
+      case 'available':
+        this.updateStatusText.textContent = t('settings.versionAvailable', vars);
+        this.txtCheckUpdates.textContent = t('settings.downloadInstall');
+        break;
+      case 'current':
+        this.updateStatusText.textContent = t('settings.versionLatest', vars);
+        this.txtCheckUpdates.textContent = t('settings.checkUpdates');
+        break;
+      case 'version':
+        this.updateStatusText.textContent = t('settings.versionCurrent', vars);
+        break;
+      case 'downloading':
+        this.txtCheckUpdates.textContent = t('settings.downloading');
+        if (vars.percent != null) {
+          this.updateStatusText.textContent = t('settings.downloadProgress', vars);
+        }
+        break;
+      case 'downloaded':
+        this.updateStatusText.textContent = t('settings.downloaded', vars);
+        this.txtCheckUpdates.textContent = t('settings.installing');
+        break;
+      case 'updateFailed':
+        this.updateStatusText.textContent = t('settings.updateFailed', { message: vars.message || unknown });
+        this.txtCheckUpdates.textContent = t('settings.retry');
+        break;
+      default:
+        break;
+    }
+  }
+
+  continueBindPresets() {
     this.btnPresetEssential?.addEventListener('click', () => {
-      const hudEssentials = ['hud-nav', 'hud-zoom', 'hud-fit', 'hud-filmstrip', 'hud-rotate-r', 'hud-crop', 'hud-eraser', 'hud-history', 'hud-save'];
+      const hudEssentials = ['hud-nav', 'hud-zoom', 'hud-fit', 'hud-filmstrip', 'hud-rotate-r', 'hud-crop', 'hud-eraser', 'hud-history', 'hud-upload', 'hud-save'];
       const topEssentials = ['hud-snip', 'hud-pin'];
       this.toolbarSettings.hud = {};
       this.toolbarSettings.top = {};
@@ -667,7 +796,7 @@ export class WinIntegrationDialog {
       this.syncToolbarUI();
       saveToolbarSettings(this.toolbarSettings);
       applyToolbarSettings(this.toolbarSettings);
-      if (this.onToast) this.onToast('Sade / Temel araç çubuğu düzeni uygulandı');
+      if (this.onToast) this.onToast(t('settings.toastSimple'));
     });
 
     this.btnPresetAll?.addEventListener('click', () => {
@@ -680,7 +809,7 @@ export class WinIntegrationDialog {
       this.syncToolbarUI();
       saveToolbarSettings(this.toolbarSettings);
       applyToolbarSettings(this.toolbarSettings);
-      if (this.onToast) this.onToast('Tüm araçlar çubuklara eklendi');
+      if (this.onToast) this.onToast(t('settings.toastAll'));
     });
 
     this.btnPresetReset?.addEventListener('click', () => {
@@ -693,7 +822,7 @@ export class WinIntegrationDialog {
       this.syncToolbarUI();
       saveToolbarSettings(this.toolbarSettings);
       applyToolbarSettings(this.toolbarSettings);
-      if (this.onToast) this.onToast('Varsayılan araç çubuğu düzeni yüklendi');
+      if (this.onToast) this.onToast(t('settings.toastDefault'));
     });
 
     this.btnToggleContext?.addEventListener('click', async () => {
@@ -701,21 +830,23 @@ export class WinIntegrationDialog {
       const isReg = await this.api.isContextMenuRegistered();
       if (isReg) {
         await this.api.unregisterContextMenu();
-        if (this.txtContext) this.txtContext.textContent = 'Sağ Tık Menüsüne Ekle';
+        this.contextRegistered = false;
+        if (this.txtContext) this.txtContext.textContent = t('settings.contextAdd');
         this.btnToggleContext.classList.remove('active');
-        if (this.onToast) this.onToast('Windows sağ tık menüsünden kaldırıldı');
+        if (this.onToast) this.onToast(t('settings.toastContextOff'));
       } else {
         await this.api.registerContextMenu();
-        if (this.txtContext) this.txtContext.textContent = 'Sağ Tık Menüsünden Kaldır';
+        this.contextRegistered = true;
+        if (this.txtContext) this.txtContext.textContent = t('settings.contextRemove');
         this.btnToggleContext.classList.add('active');
-        if (this.onToast) this.onToast('Windows sağ tık menüsüne başarıyla eklendi!');
+        if (this.onToast) this.onToast(t('settings.toastContextOn'));
       }
     });
 
     this.btnMakeDefault?.addEventListener('click', async () => {
       if (!this.api) return;
       await this.api.registerDefaultViewer();
-      if (this.onToast) this.onToast('Windows Varsayılan Uygulamalar açıldı');
+      if (this.onToast) this.onToast(t('settings.toastDefaultsOpened'));
     });
 
     this.btnToggleStartup?.addEventListener('click', async () => {
@@ -723,9 +854,9 @@ export class WinIntegrationDialog {
       const next = !this.isStartupEnabled;
       const enabled = await this.api.setStartup(next);
       this.isStartupEnabled = Boolean(enabled);
-      if (this.txtStartup) this.txtStartup.textContent = this.isStartupEnabled ? '✓ Başlangıçta Aktif' : 'Devre Dışı (Aç)';
+      if (this.txtStartup) this.txtStartup.textContent = this.isStartupEnabled ? t('settings.startupOn') : t('settings.startupOff');
       this.btnToggleStartup.classList.toggle('active', this.isStartupEnabled);
-      if (this.onToast) this.onToast(this.isStartupEnabled ? '🚀 Windows başlangıcında otomatik başlatma açıldı' : 'Windows başlangıcında otomatik başlatma kapatıldı');
+      if (this.onToast) this.onToast(this.isStartupEnabled ? t('settings.toastStartupOn') : t('settings.toastStartupOff'));
     });
 
     this.btnCheckUpdates?.addEventListener('click', async () => {
@@ -734,6 +865,10 @@ export class WinIntegrationDialog {
       } else {
         await this.checkUpdates();
       }
+    });
+
+    this.btnAiPackAction?.addEventListener('click', async () => {
+      await this.handleAiPackAction();
     });
 
     this.btnOpenPrivacyWeb = this.container.querySelector('#btn-open-privacy-web');
@@ -750,69 +885,156 @@ export class WinIntegrationDialog {
   async checkUpdates() {
     if (!this.api || typeof this.api.checkForUpdates !== 'function') return;
     this.btnCheckUpdates.disabled = true;
-    this.txtCheckUpdates.textContent = 'Kontrol ediliyor...';
+    this.setUpdateMode('checking');
     this.updateProgressTrack.style.display = 'none';
     try {
       const res = await this.api.checkForUpdates();
       if (!res || res.success === false) {
-        this.updateStatusText.textContent = `Kontrol edilemedi: ${res?.error || 'bilinmeyen hata'}`;
-        this.txtCheckUpdates.textContent = 'Tekrar Dene';
+        this.setUpdateMode('failed', { message: res?.error || t('settings.unknown') });
         this.pendingUpdate = false;
         return;
       }
       if (res.updateAvailable) {
-        this.updateStatusText.textContent = `Yeni sürüm mevcut: v${res.latestVersion} (mevcut: v${res.currentVersion})`;
-        this.updateNotes.style.display = res.notes ? 'block' : 'none';
-        this.updateNotes.textContent = res.notes || '';
-        this.txtCheckUpdates.textContent = 'İndir ve Kur';
-        this.pendingUpdate = true;
+        this.applyAvailableUpdate(res);
       } else {
-        this.updateStatusText.textContent = `Güncel sürümdesiniz (v${res.currentVersion}).`;
+        this.setUpdateMode('current', { version: res.currentVersion });
         this.updateNotes.style.display = 'none';
-        this.txtCheckUpdates.textContent = 'Güncellemeyi Kontrol Et';
         this.pendingUpdate = false;
-        this.onToast?.('Uygulama güncel');
+        this.onUpdateBadge?.(null);
+        this.onToast?.(t('settings.versionLatest', { version: res.currentVersion }));
       }
     } catch (err) {
-      this.updateStatusText.textContent = 'Kontrol edilemedi: ' + err.message;
-      this.txtCheckUpdates.textContent = 'Tekrar Dene';
+      this.setUpdateMode('failed', { message: err.message });
       this.pendingUpdate = false;
     } finally {
       this.btnCheckUpdates.disabled = false;
     }
   }
 
+  applyAvailableUpdate(res) {
+    if (!res || !res.updateAvailable) return;
+    this.setUpdateMode('available', { latest: res.latestVersion, current: res.currentVersion });
+    if (this.updateNotes) {
+      this.updateNotes.style.display = res.notes ? 'block' : 'none';
+      this.updateNotes.textContent = res.notes || '';
+    }
+    this.pendingUpdate = true;
+    this.onUpdateBadge?.(res);
+  }
+
+  async openToUpdates() {
+    await this.open();
+    requestAnimationFrame(() => {
+      this.btnCheckUpdates?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
   async installUpdate() {
     if (!this.api || typeof this.api.downloadAndInstallUpdate !== 'function') return;
     this.btnCheckUpdates.disabled = true;
-    this.txtCheckUpdates.textContent = 'İndiriliyor...';
+    this.setUpdateMode('downloading', { percent: 0 });
     this.updateProgressTrack.style.display = 'block';
     this.updateProgressBar.style.width = '0%';
 
     const unsubscribe = this.api.onUpdateProgress?.((p) => {
       const percent = p?.percent || 0;
       this.updateProgressBar.style.width = percent + '%';
-      this.updateStatusText.textContent = `Güncelleme indiriliyor... %${percent}`;
+      this.setUpdateMode('downloading', { percent });
     });
 
     try {
       const res = await this.api.downloadAndInstallUpdate();
       if (res && res.success) {
-        this.updateStatusText.textContent = `v${res.version} indirildi. Kurulum başlatıldı, uygulama yeniden başlayacak...`;
-        this.txtCheckUpdates.textContent = 'Kuruluyor...';
+        this.setUpdateMode('downloaded', { version: res.version });
       } else {
-        this.updateStatusText.textContent = 'Güncelleme başarısız: ' + (res?.error || 'bilinmeyen hata');
-        this.txtCheckUpdates.textContent = 'Tekrar Dene';
+        this.setUpdateMode('updateFailed', { message: res?.error || t('settings.unknown') });
         this.btnCheckUpdates.disabled = false;
         this.updateProgressTrack.style.display = 'none';
       }
     } catch (err) {
-      this.updateStatusText.textContent = 'Güncelleme başarısız: ' + err.message;
-      this.txtCheckUpdates.textContent = 'Tekrar Dene';
+      this.setUpdateMode('updateFailed', { message: err.message });
       this.btnCheckUpdates.disabled = false;
       this.updateProgressTrack.style.display = 'none';
     } finally {
       if (unsubscribe) unsubscribe();
+    }
+  }
+
+  formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return '0 MB';
+    const mb = bytes / (1024 * 1024);
+    return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+  }
+
+  async refreshAiPackStatus() {
+    if (!this.api || typeof this.api.getAiPackStatus !== 'function') return;
+    try {
+      const status = await this.api.getAiPackStatus();
+      this.aiPackInstalled = Boolean(status?.installed);
+      if (this.aiPackInstalled) {
+        if (this.aiPackStatusText) {
+          this.aiPackStatusText.textContent = t('settings.aiPackInstalled', {
+            version: status.version || '1.0.0',
+            size: this.formatBytes(status.totalBytes),
+          });
+        }
+        if (this.txtAiPackAction) this.txtAiPackAction.textContent = t('settings.aiPackRemove');
+        this.btnAiPackAction?.classList.add('active');
+      } else {
+        if (this.aiPackStatusText) this.aiPackStatusText.textContent = t('settings.aiPackNotInstalled');
+        if (this.txtAiPackAction) this.txtAiPackAction.textContent = t('settings.aiPackDownload');
+        this.btnAiPackAction?.classList.remove('active');
+      }
+    } catch (_) {}
+  }
+
+  async handleAiPackAction() {
+    if (!this.api) return;
+    if (this.aiPackInstalled) {
+      if (typeof this.api.removeAiPack !== 'function') return;
+      this.btnAiPackAction.disabled = true;
+      if (this.txtAiPackAction) this.txtAiPackAction.textContent = t('settings.aiPackRemoving');
+      try {
+        await this.api.removeAiPack();
+        await this.refreshAiPackStatus();
+      } finally {
+        this.btnAiPackAction.disabled = false;
+      }
+      return;
+    }
+
+    if (typeof this.api.downloadAiPack !== 'function') return;
+    this.btnAiPackAction.disabled = true;
+    if (this.txtAiPackAction) this.txtAiPackAction.textContent = t('settings.downloading');
+    if (this.aiPackProgressTrack) this.aiPackProgressTrack.style.display = 'block';
+    if (this.aiPackProgressBar) this.aiPackProgressBar.style.width = '0%';
+
+    const unsubscribe = this.api.onAiPackProgress?.((p) => {
+      const percent = p?.percent || 0;
+      if (this.aiPackProgressBar) this.aiPackProgressBar.style.width = percent + '%';
+      if (this.aiPackStatusText) this.aiPackStatusText.textContent = t('settings.aiPackProgress', { percent });
+    });
+
+    try {
+      const res = await this.api.downloadAiPack();
+      if (res?.success) {
+        await this.refreshAiPackStatus();
+      } else if (res?.notPublished) {
+        if (this.aiPackStatusText) this.aiPackStatusText.textContent = t('settings.aiPackUnavailable');
+        this.onToast?.(t('settings.aiPackUnavailable'));
+      } else {
+        const msg = res?.error || t('settings.unknown');
+        if (this.aiPackStatusText) this.aiPackStatusText.textContent = t('settings.aiPackFailed', { message: msg });
+      }
+    } catch (err) {
+      if (this.aiPackStatusText) this.aiPackStatusText.textContent = t('settings.aiPackFailed', { message: err.message });
+    } finally {
+      if (unsubscribe) unsubscribe();
+      if (this.aiPackProgressTrack) this.aiPackProgressTrack.style.display = 'none';
+      if (!this.aiPackInstalled && this.txtAiPackAction) {
+        this.txtAiPackAction.textContent = t('settings.aiPackDownload');
+      }
+      this.btnAiPackAction.disabled = false;
     }
   }
 
@@ -844,14 +1066,17 @@ export class WinIntegrationDialog {
     if (!this.pendingUpdate && this.updateStatusText && this.api && typeof this.api.getSystemInfo === 'function') {
       try {
         const info = await this.api.getSystemInfo();
-        this.updateStatusText.textContent = `Mevcut sürüm: v${info.version}`;
+        this.setUpdateMode('version', { version: info.version });
       } catch (_) {}
     }
 
+    await this.refreshAiPackStatus();
+
     if (this.api && typeof this.api.isContextMenuRegistered === 'function') {
       const isReg = await this.api.isContextMenuRegistered();
+      this.contextRegistered = !!isReg;
       if (this.txtContext) {
-        this.txtContext.textContent = isReg ? 'Sağ Tık Menüsünden Kaldır' : 'Sağ Tık Menüsüne Ekle';
+        this.txtContext.textContent = this.contextRegistered ? t('settings.contextRemove') : t('settings.contextAdd');
       }
       if (this.btnToggleContext) {
         this.btnToggleContext.classList.toggle('active', isReg);
@@ -862,7 +1087,7 @@ export class WinIntegrationDialog {
       try {
         const isStartup = await this.api.getStartup();
         this.isStartupEnabled = Boolean(isStartup);
-        if (this.txtStartup) this.txtStartup.textContent = this.isStartupEnabled ? '✓ Başlangıçta Aktif' : 'Devre Dışı (Aç)';
+        if (this.txtStartup) this.txtStartup.textContent = this.isStartupEnabled ? t('settings.startupOn') : t('settings.startupOff');
         if (this.btnToggleStartup) this.btnToggleStartup.classList.toggle('active', this.isStartupEnabled);
       } catch (_) {}
     }

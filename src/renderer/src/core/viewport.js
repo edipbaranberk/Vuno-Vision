@@ -109,6 +109,16 @@ export class CanvasViewport {
       }
     });
 
+    // Reset stuck drag/space state if window loses focus (e.g. Alt+Tab while holding Space)
+    window.addEventListener('blur', () => {
+      if (this.isSpacePressed || this.isDragging) {
+        this.isSpacePressed = false;
+        this.isDragging = false;
+        this.pointerDownOnCanvas = false;
+        this.updateCursor();
+      }
+    });
+
     // Mouse Wheel - Cursor Centered Zoom (Wheel & Ctrl+Wheel)
     this.container.addEventListener('wheel', (e) => {
       if (!this.image) return;
@@ -130,6 +140,7 @@ export class CanvasViewport {
       // Do not pan or capture pointer if clicking HUD, filmstrip or other UI elements!
       if (e.target !== this.canvas) return;
 
+      this.pointerDownOnCanvas = true;
       this.pointerDownX = e.clientX;
       this.pointerDownY = e.clientY;
       this.pointerDownTime = performance.now();
@@ -179,7 +190,12 @@ export class CanvasViewport {
 
     // Pointer Up / Cancel
     const endDrag = (e) => {
-      const isClick = !this.hasPanned && 
+      const startedOnCanvas = this.pointerDownOnCanvas;
+      this.pointerDownOnCanvas = false;
+
+      const isClick = startedOnCanvas &&
+                      e.target === this.canvas &&
+                      !this.hasPanned && 
                       (performance.now() - this.pointerDownTime < 400) &&
                       (Math.hypot(e.clientX - this.pointerDownX, e.clientY - this.pointerDownY) < 6);
 
@@ -189,6 +205,8 @@ export class CanvasViewport {
         try {
           this.container.releasePointerCapture(e.pointerId);
         } catch (_) {}
+        // One sharp frame after the low-quality drag frames.
+        this.requestRender();
       }
 
       if (isClick && !this.isColorPickerActive && this.image) {
@@ -392,6 +410,44 @@ export class CanvasViewport {
   }
 
   /**
+   * Fit image inside a padded safe box so toolbars never overlap the photo edges
+   * @param {{ top?: number, bottom?: number, left?: number, right?: number }} pad
+   * @param {boolean} [immediate=true]
+   */
+  fitToSafeBox(pad = {}, immediate = true) {
+    if (!this.image || this.cssWidth === 0 || this.cssHeight === 0) return;
+
+    const { width: imgW, height: imgH } = this.getEffectiveDimensions();
+    if (imgW === 0 || imgH === 0) return;
+
+    const top = pad.top || 0;
+    const bottom = pad.bottom || 0;
+    const left = pad.left || 0;
+    const right = pad.right || 0;
+
+    const availW = Math.max(120, this.cssWidth - left - right);
+    const availH = Math.max(120, this.cssHeight - top - bottom);
+
+    const newScale = Math.min(availW / imgW, availH / imgH);
+    const newOffsetX = left + (availW - imgW * newScale) / 2;
+    const newOffsetY = top + (availH - imgH * newScale) / 2;
+
+    if (immediate) {
+      this.scale = newScale;
+      this.offsetX = newOffsetX;
+      this.offsetY = newOffsetY;
+      this.targetScale = newScale;
+      this.targetOffsetX = newOffsetX;
+      this.targetOffsetY = newOffsetY;
+      this.isAnimating = false;
+      this.requestRender();
+      this.notifyStateChange();
+    } else {
+      this.animateTo(newScale, newOffsetX, newOffsetY);
+    }
+  }
+
+  /**
    * 100% Actual Size Mode (1 image pixel = 1 CSS pixel)
    */
   actualSize() {
@@ -553,12 +609,18 @@ export class CanvasViewport {
       }
     }
 
-    // High zoom pixel clarity (>= 4x)
+    // Pixel zoom stays unsmoothed. Dragging and zoom easing use fast filtering.
+    // A settled photo is sharp; images above 8 megapixels stay on medium so a 48MP frame does not stall.
     if (scale >= 4.0) {
       ctx.imageSmoothingEnabled = false;
     } else {
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      const pixels = (image.width || 0) * (image.height || 0);
+      if (this.isDragging || this.isAnimating) {
+        ctx.imageSmoothingQuality = 'low';
+      } else {
+        ctx.imageSmoothingQuality = pixels > 8000000 ? 'medium' : 'high';
+      }
     }
 
     // Draw active image
@@ -620,12 +682,19 @@ export class CanvasViewport {
 
     const scheduleNextFrame = () => {
       if (!this.isAnimPlaying || !this.image || !this.image.frames) return;
+      const total = this.image.frames.length;
       const currentFrame = this.image.frames[this.currentFrameIndex];
       const duration = (currentFrame?.duration || 100) / this.animSpeed;
+      const next = (this.currentFrameIndex + 1) % total;
+      this.image.ensureFrame?.(next).catch(() => {});
 
-      this.animTimer = setTimeout(() => {
+      this.animTimer = setTimeout(async () => {
         if (!this.isAnimPlaying || !this.image || !this.image.frames) return;
-        this.currentFrameIndex = (this.currentFrameIndex + 1) % this.image.frames.length;
+        try {
+          if (this.image.ensureFrame) await this.image.ensureFrame(next);
+        } catch (_) {}
+        if (!this.isAnimPlaying || !this.image) return;
+        this.currentFrameIndex = next;
         this.requestRender();
         this.notifyFrameChange();
         scheduleNextFrame();
@@ -663,18 +732,24 @@ export class CanvasViewport {
     return this.isAnimPlaying;
   }
 
-  stepFrame(delta) {
+  async stepFrame(delta) {
     if (!this.image || !this.image.frames || this.image.frames.length <= 1) return;
     this.pauseAnimation();
     const len = this.image.frames.length;
     this.currentFrameIndex = (this.currentFrameIndex + delta + len) % len;
+    try {
+      if (this.image.ensureFrame) await this.image.ensureFrame(this.currentFrameIndex);
+    } catch (_) {}
     this.requestRender();
     this.notifyFrameChange();
   }
 
-  setFrame(index) {
+  async setFrame(index) {
     if (!this.image || !this.image.frames || this.image.frames.length <= 1) return;
     this.currentFrameIndex = Math.max(0, Math.min(index, this.image.frames.length - 1));
+    try {
+      if (this.image.ensureFrame) await this.image.ensureFrame(this.currentFrameIndex);
+    } catch (_) {}
     this.requestRender();
     this.notifyFrameChange();
   }

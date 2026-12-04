@@ -4,6 +4,7 @@
  */
 
 import { ExportEngine } from '../core/export-engine.js';
+import { t, watchLanguage } from '../core/i18n.js';
 
 export class ExportDialog {
   /**
@@ -23,6 +24,7 @@ export class ExportDialog {
 
     this.buildDOM();
     this.bindEvents();
+    watchLanguage(this.container);
   }
 
   buildDOM() {
@@ -32,9 +34,9 @@ export class ExportDialog {
           <div class="export-dialog-header">
             <h3 class="export-dialog-title" id="export-dialog-title">
               <svg viewBox="0 0 24 24" class="export-icon"><path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/></svg>
-              Farklı Kaydet & Dışa Aktar
+              <span data-i18n="ex.title">Farklı Kaydet ve Dışa Aktar</span>
             </h3>
-            <button class="export-close-btn" id="export-btn-close" title="Kapat (ESC)">&times;</button>
+            <button class="export-close-btn" id="export-btn-close" data-i18n-title="common.closeEsc" title="Kapat (ESC)">&times;</button>
           </div>
 
           <div class="export-dialog-body">
@@ -51,33 +53,33 @@ export class ExportDialog {
             <!-- Quality Slider (JPEG & WebP) -->
             <div class="export-form-group" id="export-quality-group">
               <div class="export-label-row">
-                <label class="export-label" for="export-quality-slider">Kalite İpucu</label>
+                <label class="export-label" for="export-quality-slider" data-i18n="ex.quality">Kalite</label>
                 <span class="export-quality-val" id="export-quality-val">90%</span>
               </div>
               <input type="range" class="export-slider" id="export-quality-slider" min="1" max="100" value="90">
-              <span class="export-hint">Daha yüksek değer görsel netliğini artırır, dosya boyutunu büyütür.</span>
+              <span class="export-hint" data-i18n="ex.qualityHint">Daha yüksek değer netliği artırır, dosyayı büyütür.</span>
             </div>
 
             <!-- Resolution & Details Info Box -->
             <div class="export-info-box">
               <div class="export-info-row">
-                <span class="info-label">Çıktı Çözünürlüğü:</span>
+                <span class="info-label" data-i18n="ex.resolution">Çıktı çözünürlüğü</span>
                 <span class="info-value" id="export-dims-val">0 × 0 px</span>
               </div>
               <div class="export-info-row">
-                <span class="info-label">Metadata & EXIF:</span>
-                <span class="info-badge">Kaldırıldı (GPS gizliliği korundu)</span>
+                <span class="info-label" data-i18n="ex.metadata">Metadata ve EXIF</span>
+                <span class="info-badge" data-i18n="ex.metadataValue">Kaldırıldı (konum gizlendi)</span>
               </div>
               <div class="export-info-row">
-                <span class="info-label">Orijinal Dosya:</span>
-                <span class="info-value safe-text">Asla değiştirilmez</span>
+                <span class="info-label" data-i18n="ex.original">Orijinal dosya</span>
+                <span class="info-value safe-text" data-i18n="ex.originalValue">Asla değiştirilmez</span>
               </div>
             </div>
 
             <!-- Progress Indicator (During Export) -->
             <div class="export-progress-container" id="export-progress" style="display: none;">
               <div class="export-progress-spinner"></div>
-              <div class="export-progress-text" id="export-progress-text">Hazırlanıyor...</div>
+              <div class="export-progress-text" id="export-progress-text" data-i18n="common.preparing">Hazırlanıyor...</div>
             </div>
 
             <!-- Error Banner -->
@@ -85,10 +87,10 @@ export class ExportDialog {
           </div>
 
           <div class="export-dialog-footer">
-            <button type="button" class="export-btn btn-secondary" id="export-btn-cancel">Vazgeç</button>
+            <button type="button" class="export-btn btn-secondary" id="export-btn-cancel" data-i18n="common.cancel">Vazgeç</button>
             <button type="button" class="export-btn btn-primary" id="export-btn-save">
               <svg viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm2 16H5V5h11.17L19 7.83V19zm-7-7c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3zM6 6h9v4H6z"/></svg>
-              Farklı Kaydet...
+              <span data-i18n="common.saveAs">Farklı Kaydet...</span>
             </button>
           </div>
         </div>
@@ -227,7 +229,7 @@ export class ExportDialog {
     const api = window.vunoAPI;
     const currentImg = this.viewport.image;
     if (!currentImg || !currentImg.bitmap) {
-      this.showError('Dışa aktarılacak aktif görsel bulunamadı.');
+      this.showError(t('ex.noImage'));
       return;
     }
 
@@ -249,7 +251,7 @@ export class ExportDialog {
         throw new Error('Electron save dialog API kullanılamıyor.');
       }
     } catch (err) {
-      this.showError(`Diyalog açılamadı: ${err.message}`);
+      this.showError(t('ex.dialogFailed', { message: err.message }));
       return;
     }
 
@@ -260,7 +262,7 @@ export class ExportDialog {
 
     const targetFilePath = dialogResult.filePath;
     this.isExporting = true;
-    this.showProgress('Hazırlanıyor...');
+    this.showProgress(t('common.preparing'));
 
     try {
       // 3. Render offscreen and encode to buffer
@@ -271,12 +273,15 @@ export class ExportDialog {
           format: this.currentFormat,
           quality: this.currentQuality,
           onProgress: (stage, detail) => {
-            this.showProgress(detail || `${stage}...`);
+            if (stage === 'preparing') this.showProgress(t('ex.prepare'));
+            else if (stage === 'rendering') this.showProgress(t('ex.render'));
+            else if (stage === 'encoding') this.showProgress(t('ex.encode', { format: detail || '' }));
+            else this.showProgress(detail || t('common.preparing'));
           },
         }
       );
 
-      this.showProgress('Diske kaydediliyor...');
+      this.showProgress(t('common.savingDisk'));
 
       // 4. Send buffer across secure IPC to Main process
       const saveResponse = await api.saveExportedFile({
@@ -309,7 +314,7 @@ export class ExportDialog {
     } catch (err) {
       this.isExporting = false;
       this.hideProgress();
-      this.showError(err.message || 'Dışa aktarma işlemi sırasında bir hata oluştu.');
+      this.showError(err.message || t('ex.failed'));
     }
   }
 }

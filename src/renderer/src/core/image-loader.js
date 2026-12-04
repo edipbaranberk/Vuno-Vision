@@ -7,6 +7,46 @@
  */
 
 import HeicWorker from '../workers/heic-worker.js?worker';
+import { toVunoFileUrl } from './vuno-url.js';
+
+async function keepAnimatedFrames(image, index) {
+  const frames = image.frames;
+  if (!frames || !image.decoder) return;
+  const total = frames.length;
+  const current = ((index % total) + total) % total;
+  const keep = new Set([
+    current,
+    (current + 1) % total,
+    (current - 1 + total) % total,
+  ]);
+
+  const decodeOne = (frameIndex) => {
+    if (frames[frameIndex]?.bitmap) return Promise.resolve(frames[frameIndex].bitmap);
+    if (image._frameJobs.has(frameIndex)) return image._frameJobs.get(frameIndex);
+    const job = (async () => {
+      const result = await image.decoder.decode({ frameIndex });
+      const bitmap = await createImageBitmap(result.image);
+      const duration = Math.max(20, Math.round((result.image.duration || 100000) / 1000));
+      result.image.close();
+      frames[frameIndex].bitmap = bitmap;
+      frames[frameIndex].duration = duration;
+      return bitmap;
+    })().finally(() => image._frameJobs.delete(frameIndex));
+    image._frameJobs.set(frameIndex, job);
+    return job;
+  };
+
+  await decodeOne(current);
+  image.bitmap = frames[current].bitmap;
+  for (const frameIndex of keep) {
+    if (frameIndex !== current) decodeOne(frameIndex).catch(() => {});
+  }
+  for (let i = 0; i < total; i++) {
+    if (keep.has(i) || !frames[i].bitmap) continue;
+    try { frames[i].bitmap.close(); } catch (_) {}
+    frames[i].bitmap = null;
+  }
+}
 
 export class ImageLoader {
   constructor() {
@@ -35,6 +75,15 @@ export class ImageLoader {
       };
       this.heicWorker.onerror = (err) => {
         console.error('HEIC Worker fatal error:', err);
+        const pending = Array.from(this.pendingHeicRequests.values());
+        this.pendingHeicRequests.clear();
+        for (const cb of pending) {
+          try {
+            cb({ success: false, error: err?.message || 'HEIC worker crashed' });
+          } catch (_) {}
+        }
+        try { this.heicWorker?.terminate(); } catch (_) {}
+        this.heicWorker = null;
       };
     }
     return this.heicWorker;
@@ -51,16 +100,20 @@ export class ImageLoader {
       return Promise.reject(new Error('Geçersiz dosya yolu.'));
     }
 
-    // Deduplicate in-flight requests for the same path
-    if (this.inFlight.has(filePath)) {
+    // Only deduplicate foreground (non-abortable) loads so background preload aborts never cancel active navigation
+    if (!signal && this.inFlight.has(filePath)) {
       return this.inFlight.get(filePath);
     }
 
     const decodePromise = this._executeLoad(filePath, signal).finally(() => {
-      this.inFlight.delete(filePath);
+      if (!signal) {
+        this.inFlight.delete(filePath);
+      }
     });
 
-    this.inFlight.set(filePath, decodePromise);
+    if (!signal) {
+      this.inFlight.set(filePath, decodePromise);
+    }
     return decodePromise;
   }
 
@@ -70,8 +123,14 @@ export class ImageLoader {
    * @param {AbortSignal} [signal] 
    */
   async _executeLoad(filePath, signal) {
-    const safePath = filePath.replace(/\\/g, '/');
-    const url = `vuno://file/${encodeURI(safePath)}`;
+    const url = toVunoFileUrl(filePath);
+    const ext = filePath.slice(filePath.lastIndexOf('.')).toLowerCase();
+    const isVideo = ['.mp4', '.webm', '.mov'].includes(ext);
+
+    // Route 0: Lightweight Video Preview (stream via Range requests, extract poster bitmap without buffering full file)
+    if (isVideo) {
+      return await this._loadVideoPoster(url, filePath, ext, signal);
+    }
 
     const response = await fetch(url, { signal });
     if (!response.ok) {
@@ -83,7 +142,6 @@ export class ImageLoader {
       throw new DOMException('Yükleme iptal edildi', 'AbortError');
     }
 
-    const ext = filePath.slice(filePath.lastIndexOf('.')).toLowerCase();
     const isHeic = ext === '.heic' || ext === '.heif';
     const isRaw = ['.arw', '.srf', '.sr2', '.cr2', '.cr3', '.crw', '.nef', '.nrw', '.dng', '.raf', '.orf', '.rw2', '.pef'].includes(ext);
 
@@ -94,32 +152,33 @@ export class ImageLoader {
 
     // Route 1.5: Animated GIF / WebP / APNG via WebCodecs ImageDecoder
     if (typeof ImageDecoder !== 'undefined' && (ext === '.gif' || ext === '.webp' || ext === '.apng')) {
+      let decoder = null;
       try {
         const mimeType = ext === '.gif' ? 'image/gif' : (ext === '.webp' ? 'image/webp' : 'image/png');
-        const decoder = new ImageDecoder({ data: blob.stream(), type: mimeType });
+        const buffer = await blob.arrayBuffer();
+        decoder = new ImageDecoder({ data: buffer, type: mimeType });
         await decoder.tracks.ready;
         const track = decoder.tracks.selectedTrack;
 
         if (track && track.animated && track.frameCount > 1) {
           const frameCount = track.frameCount;
-          const frames = [];
+          const first = await decoder.decode({ frameIndex: 0 });
+          const firstBitmap = await createImageBitmap(first.image);
+          const firstDuration = Math.max(20, Math.round((first.image.duration || 100000) / 1000));
+          first.image.close();
 
+          const frames = [];
           for (let i = 0; i < frameCount; i++) {
-            if (signal?.aborted) throw new DOMException('Yükleme iptal edildi', 'AbortError');
-            const result = await decoder.decode({ frameIndex: i });
-            const bmp = await createImageBitmap(result.image);
-            const durationMs = Math.max(20, Math.round((result.image.duration || 100000) / 1000));
-            result.image.close();
             frames.push({
-              bitmap: bmp,
-              duration: durationMs,
+              bitmap: i === 0 ? firstBitmap : null,
+              duration: i === 0 ? firstDuration : 100,
             });
           }
 
-          return {
-            bitmap: frames[0].bitmap,
-            width: frames[0].bitmap.width,
-            height: frames[0].bitmap.height,
+          const image = {
+            bitmap: firstBitmap,
+            width: firstBitmap.width,
+            height: firstBitmap.height,
             path: filePath,
             isHeic: false,
             isRaw: false,
@@ -127,9 +186,19 @@ export class ImageLoader {
             isAnimated: true,
             frames,
             frameCount,
+            decoder,
           };
+          image._frameJobs = new Map();
+          image.ensureFrame = (index) => keepAnimatedFrames(image, index);
+          image.ensureFrame(1).catch(() => {});
+          return image;
         }
+        // Static GIF/WebP/APNG: close decoder immediately to avoid leaking WebCodecs resources
+        try { decoder.close(); } catch (_) {}
       } catch (animErr) {
+        if (decoder) {
+          try { decoder.close(); } catch (_) {}
+        }
         console.warn('Animated ImageDecoder fallback to standard bitmap:', animErr);
       }
     }
@@ -231,15 +300,20 @@ export class ImageLoader {
       const objectUrl = URL.createObjectURL(blob);
       const img = new Image();
 
+      const onAbort = () => {
+        cleanup();
+        reject(new DOMException('Yükleme iptal edildi', 'AbortError'));
+      };
+
       const cleanup = () => {
+        if (signal) {
+          signal.removeEventListener('abort', onAbort);
+        }
         URL.revokeObjectURL(objectUrl);
       };
 
       if (signal) {
-        signal.addEventListener('abort', () => {
-          cleanup();
-          reject(new DOMException('Yükleme iptal edildi', 'AbortError'));
-        }, { once: true });
+        signal.addEventListener('abort', onAbort, { once: true });
       }
 
       img.onload = async () => {
@@ -266,5 +340,180 @@ export class ImageLoader {
 
       img.src = objectUrl;
     });
+  }
+
+  /**
+   * Extract a lightweight first-frame poster ImageBitmap from a video file without reading full file into memory
+   * @param {string} url 
+   * @param {string} filePath 
+   * @param {string} ext 
+   * @param {AbortSignal} [signal] 
+   */
+  async _loadVideoPoster(url, filePath, ext, signal) {
+    if (signal?.aborted) {
+      throw new DOMException('Yükleme iptal edildi', 'AbortError');
+    }
+
+    return new Promise((resolve, reject) => {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      video.crossOrigin = 'anonymous';
+
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timeoutId);
+        try {
+          video.pause();
+          video.removeAttribute('src');
+          video.load();
+        } catch (_) {}
+      };
+
+      const finishWithPoster = async () => {
+        if (settled) return;
+        settled = true;
+        try {
+          const width = video.videoWidth || 1280;
+          const height = video.videoHeight || 720;
+          const duration = Number.isFinite(video.duration) ? video.duration : 0;
+          const bitmap = await createImageBitmap(video);
+          cleanup();
+          resolve({
+            bitmap,
+            width,
+            height,
+            duration,
+            path: filePath,
+            videoUrl: url,
+            isVideo: true,
+            isHeic: false,
+            isRaw: false,
+            format: ext.replace('.', ''),
+          });
+        } catch (_) {
+          const fallbackBmp = await this._createFallbackVideoBitmap(filePath);
+          cleanup();
+          resolve({
+            bitmap: fallbackBmp,
+            width: 1280,
+            height: 720,
+            duration: 0,
+            path: filePath,
+            videoUrl: url,
+            isVideo: true,
+            unsupportedCodec: true,
+            isHeic: false,
+            isRaw: false,
+            format: ext.replace('.', ''),
+          });
+        }
+      };
+
+      const handleError = async () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        // Verify if file is actually missing (404)
+        try {
+          const checkRes = await fetch(url, { headers: { Range: 'bytes=0-0' } });
+          if (checkRes.status === 404) {
+            return reject(new Error('Dosya okunamadı (404: Not Found)'));
+          }
+        } catch (_) {}
+
+        // File exists, but codec might require Vuno Media Player (mpv)
+        const fallbackBmp = await this._createFallbackVideoBitmap(filePath);
+        resolve({
+          bitmap: fallbackBmp,
+          width: 1280,
+          height: 720,
+          duration: 0,
+          path: filePath,
+          videoUrl: url,
+          isVideo: true,
+          unsupportedCodec: true,
+          isHeic: false,
+          isRaw: false,
+          format: ext.replace('.', ''),
+        });
+      };
+
+      const timeoutId = setTimeout(() => {
+        if (!settled) {
+          if (video.readyState >= 2) {
+            finishWithPoster();
+          } else {
+            handleError();
+          }
+        }
+      }, 3500);
+
+      if (signal) {
+        signal.addEventListener('abort', () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(new DOMException('Yükleme iptal edildi', 'AbortError'));
+        }, { once: true });
+      }
+
+      video.addEventListener('loadeddata', () => {
+        const dur = Number.isFinite(video.duration) ? video.duration : 0;
+        if (dur > 0.2) {
+          const targetTime = Math.min(0.15, dur * 0.05);
+          const onSeeked = () => {
+            video.removeEventListener('seeked', onSeeked);
+            finishWithPoster();
+          };
+          video.addEventListener('seeked', onSeeked, { once: true });
+          try {
+            video.currentTime = targetTime;
+          } catch (_) {
+            finishWithPoster();
+          }
+        } else {
+          finishWithPoster();
+        }
+      }, { once: true });
+
+      video.addEventListener('error', handleError, { once: true });
+      video.src = url;
+    });
+  }
+
+  async _createFallbackVideoBitmap(filePath) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 640, 360);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 640, 360);
+
+    // Subtle play circle
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.beginPath();
+    ctx.arc(320, 165, 42, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(308, 145);
+    ctx.lineTo(342, 165);
+    ctx.lineTo(308, 185);
+    ctx.closePath();
+    ctx.fill();
+
+    const name = (filePath || '').split(/[\\/]/).pop() || 'Video';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.font = '500 14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(name.slice(0, 48), 320, 238);
+
+    return await createImageBitmap(canvas);
   }
 }

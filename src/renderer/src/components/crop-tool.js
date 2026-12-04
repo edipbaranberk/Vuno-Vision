@@ -4,6 +4,7 @@
  */
 
 import { EditState } from '../core/edit-state.js';
+import { watchLanguage } from '../core/i18n.js';
 
 export class CropTool {
   /**
@@ -26,12 +27,21 @@ export class CropTool {
     this.dragStartY = 0;
     this.cropStart = null;
 
+    // Toolbar positioning & dragging state
+    this.positionMode = 'bottom'; // 'bottom', 'top', 'custom'
+    this.isToolbarDragging = false;
+    this.tbStartX = 0;
+    this.tbStartY = 0;
+    this.tbInitialLeft = 0;
+    this.tbInitialTop = 0;
+
     // Callbacks
     this.onApplyCallback = null;
     this.onCancelCallback = null;
 
     this.renderDom();
     this.bindEvents();
+    watchLanguage(this.container);
   }
 
   renderDom() {
@@ -62,8 +72,22 @@ export class CropTool {
 
       <!-- Floating Glass Crop Toolbar -->
       <div class="crop-toolbar" id="crop-toolbar">
+        <div class="crop-toolbar-drag-handle" id="crop-toolbar-drag" data-i18n-title="crop.drag" title="Sürükle / Taşı">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M9 5h2v2H9V5zm0 6h2v2H9v-2zm0 6h2v2H9v-2zm4-12h2v2h-2V5zm0 6h2v2h-2v-2zm0 6h2v2h-2v-2z"/>
+          </svg>
+        </div>
+
+        <button type="button" class="crop-pos-toggle-btn" id="crop-switch-pos" data-i18n-title="crop.switchPos" title="Üst / Alt Konuma Taşı">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 8l5-5 5 5M7 16l5 5 5-5M12 3v18"/>
+          </svg>
+        </button>
+
+        <div class="crop-toolbar-divider"></div>
+
         <div class="crop-aspect-group">
-          <button class="crop-aspect-btn active" data-ar="free">Serbest</button>
+          <button class="crop-aspect-btn active" data-ar="free" data-i18n="crop.free">Serbest</button>
           <button class="crop-aspect-btn" data-ar="1:1">1:1</button>
           <button class="crop-aspect-btn" data-ar="4:3">4:3</button>
           <button class="crop-aspect-btn" data-ar="3:2">3:2</button>
@@ -73,22 +97,25 @@ export class CropTool {
         <div class="crop-toolbar-divider"></div>
 
         <div class="crop-straighten-group">
-          <span class="crop-str-label">Açı:</span>
+          <span class="crop-str-label" data-i18n="crop.angle">Açı</span>
           <input type="range" class="crop-str-slider" id="crop-str-slider" min="-10" max="10" step="0.5" value="0">
           <span class="crop-str-val" id="crop-str-val">0.0°</span>
-          <button class="crop-str-reset" id="crop-str-reset" title="Açıyı Sıfırla">⟲</button>
+          <button class="crop-str-reset" id="crop-str-reset" data-i18n-title="crop.resetAngle" title="Açıyı sıfırla">⟲</button>
         </div>
 
         <div class="crop-toolbar-divider"></div>
 
         <div class="crop-actions">
-          <button class="crop-action-btn crop-btn-cancel" id="crop-btn-cancel" title="İptal (ESC)">✕ İptal</button>
-          <button class="crop-action-btn crop-btn-apply" id="crop-btn-apply" title="Uygula (Enter)">✓ Uygula</button>
+          <button class="crop-action-btn crop-btn-cancel" id="crop-btn-cancel" data-i18n-title="crop.cancel" title="İptal">✕ <span data-i18n="crop.cancel">İptal</span></button>
+          <button class="crop-action-btn crop-btn-apply" id="crop-btn-apply" data-i18n-title="crop.apply" title="Uygula">✓ <span data-i18n="crop.apply">Uygula</span></button>
         </div>
       </div>
     `;
 
     this.cropBox = this.container.querySelector('#crop-box');
+    this.cropToolbar = this.container.querySelector('#crop-toolbar');
+    this.tbDragHandle = this.container.querySelector('#crop-toolbar-drag');
+    this.btnSwitchPos = this.container.querySelector('#crop-switch-pos');
     this.strSlider = this.container.querySelector('#crop-str-slider');
     this.strVal = this.container.querySelector('#crop-str-val');
     this.strReset = this.container.querySelector('#crop-str-reset');
@@ -131,6 +158,87 @@ export class CropTool {
     this.btnApply?.addEventListener('click', () => this.apply());
     this.btnCancel?.addEventListener('click', () => this.cancel());
 
+    // Switch position button (toggle Top / Bottom)
+    this.btnSwitchPos?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.positionMode === 'top') {
+        this.setPositionMode('bottom');
+      } else if (this.positionMode === 'bottom') {
+        this.setPositionMode('top');
+      } else {
+        const rect = this.cropToolbar.getBoundingClientRect();
+        if (rect.top < window.innerHeight / 2) {
+          this.setPositionMode('bottom');
+        } else {
+          this.setPositionMode('top');
+        }
+      }
+    });
+
+    // Freely drag the toolbar anywhere
+    const onToolbarPointerDown = (e) => {
+      if (e.target.closest('button, input, .crop-aspect-btn')) return;
+
+      this.isToolbarDragging = true;
+      this.tbStartX = e.clientX;
+      this.tbStartY = e.clientY;
+
+      const rect = this.cropToolbar.getBoundingClientRect();
+      this.tbInitialLeft = rect.left;
+      this.tbInitialTop = rect.top;
+
+      this.cropToolbar.style.bottom = 'auto';
+      this.cropToolbar.style.right = 'auto';
+      this.cropToolbar.style.transform = 'none';
+      this.cropToolbar.style.left = `${rect.left}px`;
+      this.cropToolbar.style.top = `${rect.top}px`;
+      this.cropToolbar.classList.add('is-dragging');
+      this.positionMode = 'custom';
+
+      try {
+        this.cropToolbar.setPointerCapture(e.pointerId);
+      } catch (_) {}
+
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    const onToolbarPointerMove = (e) => {
+      if (!this.isToolbarDragging) return;
+
+      const dx = e.clientX - this.tbStartX;
+      const dy = e.clientY - this.tbStartY;
+
+      let newLeft = this.tbInitialLeft + dx;
+      let newTop = this.tbInitialTop + dy;
+
+      const tbW = this.cropToolbar.offsetWidth;
+      const tbH = this.cropToolbar.offsetHeight;
+      const winW = window.innerWidth;
+      const winH = window.innerHeight;
+
+      newLeft = Math.max(10, Math.min(winW - tbW - 10, newLeft));
+      newTop = Math.max(38, Math.min(winH - tbH - 10, newTop));
+
+      this.cropToolbar.style.left = `${newLeft}px`;
+      this.cropToolbar.style.top = `${newTop}px`;
+    };
+
+    const onToolbarPointerUp = (e) => {
+      if (this.isToolbarDragging) {
+        this.isToolbarDragging = false;
+        this.cropToolbar.classList.remove('is-dragging');
+        try {
+          this.cropToolbar.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+    };
+
+    this.cropToolbar.addEventListener('pointerdown', onToolbarPointerDown);
+    this.cropToolbar.addEventListener('pointermove', onToolbarPointerMove);
+    this.cropToolbar.addEventListener('pointerup', onToolbarPointerUp);
+    this.cropToolbar.addEventListener('pointercancel', onToolbarPointerUp);
+
     // Pointer events for dragging crop box & handles
     this.container.addEventListener('pointerdown', (e) => {
       if (e.target.closest('#crop-toolbar')) return; // Ignore toolbar clicks
@@ -141,6 +249,7 @@ export class CropTool {
       if (!handle && !isBox) return;
 
       this.isDragging = true;
+      this.container.classList.add('crop-dragging-active');
       this.dragTarget = handle || 'move';
       this.dragStartX = e.clientX;
       this.dragStartY = e.clientY;
@@ -166,6 +275,7 @@ export class CropTool {
     const endDrag = (e) => {
       if (this.isDragging) {
         this.isDragging = false;
+        this.container.classList.remove('crop-dragging-active');
         this.dragTarget = null;
         this.cropStart = null;
         try {
@@ -180,9 +290,48 @@ export class CropTool {
     // Sync crop box position on viewport resize / scroll
     window.addEventListener('resize', () => {
       if (this.isOpen) {
+        if (this.positionMode === 'bottom') {
+          this.viewport.fitToSafeBox?.({ top: 52, bottom: 84, left: 28, right: 28 }, true);
+        } else if (this.positionMode === 'top') {
+          this.viewport.fitToSafeBox?.({ top: 96, bottom: 28, left: 28, right: 28 }, true);
+        }
         this.updateCropBoxDom();
+        if (this.positionMode === 'custom' && this.cropToolbar) {
+          const rect = this.cropToolbar.getBoundingClientRect();
+          const winW = window.innerWidth;
+          const winH = window.innerHeight;
+          const tbW = this.cropToolbar.offsetWidth;
+          const tbH = this.cropToolbar.offsetHeight;
+          const clampedX = Math.max(10, Math.min(winW - tbW - 10, rect.left));
+          const clampedY = Math.max(38, Math.min(winH - tbH - 10, rect.top));
+          this.cropToolbar.style.left = `${clampedX}px`;
+          this.cropToolbar.style.top = `${clampedY}px`;
+        }
       }
     });
+  }
+
+  /**
+   * Set Toolbar position mode ('bottom', 'top') and fit image into safe area outside toolbar
+   * @param {'bottom'|'top'} mode
+   */
+  setPositionMode(mode) {
+    this.positionMode = mode;
+    if (!this.cropToolbar) return;
+    if (mode === 'top') {
+      this.cropToolbar.style.top = 'calc(var(--titlebar-height) + 12px)';
+      this.cropToolbar.style.bottom = 'auto';
+      this.cropToolbar.style.left = '50%';
+      this.cropToolbar.style.transform = 'translateX(-50%)';
+      this.viewport.fitToSafeBox?.({ top: 96, bottom: 28, left: 28, right: 28 }, true);
+    } else if (mode === 'bottom') {
+      this.cropToolbar.style.top = 'auto';
+      this.cropToolbar.style.bottom = '20px';
+      this.cropToolbar.style.left = '50%';
+      this.cropToolbar.style.transform = 'translateX(-50%)';
+      this.viewport.fitToSafeBox?.({ top: 52, bottom: 84, left: 28, right: 28 }, true);
+    }
+    this.updateCropBoxDom();
   }
 
   /**
@@ -215,8 +364,9 @@ export class CropTool {
       }
     }
 
+    document.body.classList.add('crop-mode-active');
     this.container.style.display = 'block';
-    this.updateCropBoxDom();
+    this.setPositionMode('bottom');
   }
 
   /**
@@ -225,7 +375,11 @@ export class CropTool {
   close() {
     this.isOpen = false;
     this.container.style.display = 'none';
+    this.container.classList.remove('crop-dragging-active');
+    document.body.classList.remove('crop-mode-active');
     this.isDragging = false;
+    this.isToolbarDragging = false;
+    this.viewport.fitToWindow?.(true);
   }
 
   /**

@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('vunoAPI', {
   },
   getInitialState: () => ipcRenderer.invoke('file:getInitialState'),
   navigate: (direction) => ipcRenderer.invoke('file:navigate', direction), // 'next' | 'prev' | number
+  syncGallery: () => ipcRenderer.invoke('file:syncGallery'),
   onFileOpened: (callback) => {
     if (typeof callback === 'function') {
       const listener = (_event, data) => callback(data);
@@ -57,8 +58,22 @@ contextBridge.exposeInMainWorld('vunoAPI', {
       return () => ipcRenderer.removeListener('update:progress', listener);
     }
   },
+
+  // Optional AI Pack Operations
+  getAiPackStatus: (opts) => ipcRenderer.invoke('ai-pack:status', opts),
+  downloadAiPack: () => ipcRenderer.invoke('ai-pack:download'),
+  removeAiPack: () => ipcRenderer.invoke('ai-pack:remove'),
+  readAiPackFile: (fileName) => ipcRenderer.invoke('ai-pack:readFile', fileName),
+  onAiPackProgress: (callback) => {
+    if (typeof callback === 'function') {
+      const listener = (_event, data) => callback(data);
+      ipcRenderer.on('ai-pack:progress', listener);
+      return () => ipcRenderer.removeListener('ai-pack:progress', listener);
+    }
+  },
   selectExportFolder: (defaultPath) => ipcRenderer.invoke('batch:selectFolder', defaultPath),
   selectBatchFiles: () => ipcRenderer.invoke('batch:selectFiles'),
+  copyFilesToFolder: (filePaths, destDir) => ipcRenderer.invoke('file:copyToFolder', filePaths, destDir),
   getDefaultSnipFolder: () => ipcRenderer.invoke('system:getDefaultSnipFolder'),
   openFolderInExplorer: (dirPath) => ipcRenderer.invoke('folder:openInExplorer', dirPath),
 

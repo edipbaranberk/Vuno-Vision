@@ -40,12 +40,19 @@ export class ThumbnailCache {
   set(path, data, protectedPaths = []) {
     if (!data || !data.bitmap) return;
 
-    if (this.cache.has(path)) {
-      const existing = this.cache.get(path);
-      if (existing.bitmap !== data.bitmap) {
-        this.safeClose(existing.bitmap);
-        this.totalMemory -= existing.bytes;
-      }
+    const existing = this.cache.get(path);
+    if (existing && existing.bitmap === data.bitmap) {
+      existing.lastUsed = Date.now();
+      existing.width = data.width;
+      existing.height = data.height;
+      this.evictIfNeeded(protectedPaths);
+      return;
+    }
+
+    if (existing) {
+      this.safeClose(existing.bitmap);
+      this.totalMemory = Math.max(0, this.totalMemory - existing.bytes);
+      this.cache.delete(path);
     }
 
     const bytes = (data.width || 0) * (data.height || 0) * 4;

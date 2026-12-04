@@ -78,8 +78,8 @@ async function updateExecutableIcon() {
         icon: iconPath,
         'version-string': {
           ProductName: 'Vuno Vision',
-          FileDescription: 'Vuno Vision Next-Gen Image Viewer',
-          CompanyName: 'Vuno'
+          FileDescription: 'Vuno Vision',
+          CompanyName: 'Vunera'
         }
       });
       console.log('✓ Executable icon successfully updated with rcedit.');

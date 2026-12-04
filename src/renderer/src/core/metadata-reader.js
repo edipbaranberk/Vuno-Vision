@@ -4,6 +4,7 @@
  */
 
 import exifr from 'exifr';
+import { detectContentCredentials } from './content-credentials.js';
 
 export class MetadataReader {
   constructor() {
@@ -151,6 +152,7 @@ export class MetadataReader {
         pick: [
           'Make',
           'Model',
+          'Software',
           'DateTimeOriginal',
           'CreateDate',
           'Orientation',
@@ -203,6 +205,8 @@ export class MetadataReader {
           };
         }
       }
+
+      result.provenance = await detectContentCredentials(blob, raw);
     } catch (_) {
       // Corrupt EXIF or unsupported chunk: fail safely without crashing
       result.hasExif = false;

@@ -12,6 +12,7 @@
  */
 
 import { SIMILARITY_CONFIG } from './similarity-config.js';
+import { t } from './i18n.js';
 import {
   extractVisualFeatures,
   hammingDistance,
@@ -79,7 +80,7 @@ export class SmartGalleryEngine {
       // -------------------------------------------------------------
       // STAGE 1: File Discovery & Metadata
       // -------------------------------------------------------------
-      notify({ phase: 'discovery', scanned: 0, total: 0, statusText: 'Klasör dosyaları taranıyor...' });
+      notify({ phase: 'discovery', scanned: 0, total: 0, statusText: t('sg.scanFiles') });
 
       let files = providedFiles;
       if (!files && this.api && typeof this.api.scanDirectoryFiles === 'function') {
@@ -93,7 +94,7 @@ export class SmartGalleryEngine {
 
       if (!Array.isArray(files) || files.length === 0) {
         this.isScanning = false;
-        notify({ phase: 'complete', scanned: 0, total: 0, statusText: 'Klasörde desteklenen görsel bulunamadı.' });
+        notify({ phase: 'complete', scanned: 0, total: 0, statusText: t('sg.scanNone') });
         return { exactGroups: [], visualGroups: [], similarGroups: [], totalFiles: 0, durationMs: 0 };
       }
 
@@ -112,7 +113,7 @@ export class SmartGalleryEngine {
         phase: 'exact_hashing',
         scanned: 0,
         total: totalFiles,
-        statusText: `Birebir kopyalar aranıyor (0 / ${totalFiles})...`,
+        statusText: t('sg.scanExact', { done: 0, total: totalFiles }),
       });
 
       let exactRawGroups = [];
@@ -158,7 +159,7 @@ export class SmartGalleryEngine {
         phase: 'exact_complete',
         scanned: exactFilePathsSet.size,
         total: totalFiles,
-        statusText: `${this.exactGroups.length} birebir kopya grubu bulundu. Görsel benzerlik taranıyor...`,
+        statusText: t('sg.scanVisualNext', { count: this.exactGroups.length }),
       });
 
       if (this.isCancelled) throw new Error('Tarama kullanıcı tarafından iptal edildi.');
@@ -238,7 +239,7 @@ export class SmartGalleryEngine {
           phase: 'visual_hashing',
           scanned: processedCount,
           total: visualCandidates.length,
-          statusText: `Görsel özellikler analiz ediliyor (${processedCount} / ${visualCandidates.length})...`,
+          statusText: t('sg.scanFeatures', { done: processedCount, total: visualCandidates.length }),
         });
 
         // Yield to event loop to preserve 60fps renderer responsiveness
@@ -254,7 +255,7 @@ export class SmartGalleryEngine {
         phase: 'clustering',
         scanned: visualCandidates.length,
         total: totalFiles,
-        statusText: 'Gruplar oluşturuluyor...',
+        statusText: t('sg.scanGroups'),
       });
 
       const candidateList = Array.from(featureMap.values());
@@ -395,7 +396,7 @@ export class SmartGalleryEngine {
         phase: 'complete',
         scanned: totalFiles,
         total: totalFiles,
-        statusText: `Tarama tamamlandı (${durationMs} ms).`,
+        statusText: t('sg.scanDone', { ms: durationMs }),
       });
 
       return {
@@ -412,7 +413,7 @@ export class SmartGalleryEngine {
         phase: 'error',
         scanned: 0,
         total: 0,
-        statusText: err.message || 'Tarama hatası.',
+        statusText: err.message || t('sg.scanError'),
       });
       throw err;
     }

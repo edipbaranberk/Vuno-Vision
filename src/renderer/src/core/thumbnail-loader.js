@@ -4,6 +4,8 @@
  * For 4K/8K/48MP images, createImageBitmap(blob, { resizeWidth }) avoids allocating full-size RGBA.
  */
 
+import { toVunoFileUrl } from './vuno-url.js';
+
 export class ThumbnailLoader {
   /**
    * @param {import('./thumbnail-cache.js').ThumbnailCache} cache 
@@ -89,14 +91,30 @@ export class ThumbnailLoader {
       return result;
     }
 
-    const safePath = filePath.replace(/\\/g, '/');
-    const url = `vuno://file/${encodeURI(safePath)}`;
+    const ext = filePath.slice(filePath.lastIndexOf('.')).toLowerCase();
+    const isVideo = ['.mp4', '.webm', '.mov'].includes(ext);
+
+    if (isVideo) {
+      const full = await this.mainLoader.load(filePath);
+      const downscaled = await createImageBitmap(full.bitmap, {
+        resizeWidth: this.targetWidth,
+        resizeQuality: 'medium',
+      });
+      const result = {
+        bitmap: downscaled,
+        width: downscaled.width,
+        height: downscaled.height,
+      };
+      this.cache.set(filePath, result);
+      return result;
+    }
+
+    const url = toVunoFileUrl(filePath);
 
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Thumbnail okunamadı: ${res.status}`);
 
     const blob = await res.blob();
-    const ext = filePath.slice(filePath.lastIndexOf('.')).toLowerCase();
     const isHeic = ext === '.heic' || ext === '.heif';
 
     let bitmap = null;

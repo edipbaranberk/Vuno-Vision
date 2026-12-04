@@ -3,6 +3,8 @@
  * Utilizes createImageBitmap off the main thread with EXIF auto-orientation.
  */
 
+import { toVunoFileUrl } from './vuno-url.js';
+
 /**
  * Fallback loader using HTMLImageElement (e.g. for SVG or special vector formats)
  * @param {Blob} blob 
@@ -46,8 +48,7 @@ export async function decodeImage(filePath) {
     throw new Error('Geçersiz dosya yolu belirtildi.');
   }
 
-  const safePath = filePath.replace(/\\/g, '/');
-  const url = `vuno://file/${encodeURI(safePath)}`;
+  const url = toVunoFileUrl(filePath);
 
   const response = await fetch(url);
   if (!response.ok) {

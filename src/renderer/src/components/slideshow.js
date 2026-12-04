@@ -8,6 +8,8 @@
  * 5. Keyboard navigation (Left/Right arrows, Space pause, Esc exit)
  */
 
+import { watchLanguage } from '../core/i18n.js';
+
 export class Slideshow {
   /**
    * @param {HTMLElement} container 
@@ -29,6 +31,7 @@ export class Slideshow {
 
     this.renderDom();
     this.bindEvents();
+    watchLanguage(this.container);
   }
 
   renderDom() {
@@ -44,16 +47,16 @@ export class Slideshow {
 
         <!-- Floating Glass Presentation Controller -->
         <div class="slideshow-controls" id="slideshow-controls">
-          <button type="button" class="slideshow-btn" id="btn-slide-prev" title="Önceki Görsel (←)">
+          <button type="button" class="slideshow-btn" id="btn-slide-prev" data-i18n-title="slide.prev" title="Önceki görsel">
             <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
           </button>
 
-          <button type="button" class="slideshow-btn btn-play-pause" id="btn-slide-play" title="Oynat / Duraklat (Boşluk)">
+          <button type="button" class="slideshow-btn btn-play-pause" id="btn-slide-play" data-i18n-title="slide.play" title="Oynat veya duraklat">
             <svg viewBox="0 0 24 24" id="icon-slide-pause"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
             <svg viewBox="0 0 24 24" id="icon-slide-play" style="display: none;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           </button>
 
-          <button type="button" class="slideshow-btn" id="btn-slide-next" title="Sonraki Görsel (→)">
+          <button type="button" class="slideshow-btn" id="btn-slide-next" data-i18n-title="slide.next" title="Sonraki görsel">
             <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
 
@@ -71,7 +74,7 @@ export class Slideshow {
           <!-- Slide counter & caption -->
           <span class="slideshow-caption" id="slideshow-caption">-</span>
 
-          <button type="button" class="slideshow-btn btn-exit" id="btn-slide-exit" title="Sunumdan Çık (ESC)">
+          <button type="button" class="slideshow-btn btn-exit" id="btn-slide-exit" data-i18n-title="slide.exit" title="Sunumdan çık">
             <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </div>

@@ -8,6 +8,8 @@
  * 100% offline, private, zero-dependency.
  */
 
+import { isAiPackReady, runAiInpaint } from './ai-runtime.js';
+
 export class MagicEraserEngine {
   /**
    * Inpaint masked area on an ImageBitmap
@@ -20,6 +22,14 @@ export class MagicEraserEngine {
    * @returns {Promise<ImageBitmap>}
    */
   static async inpaint(sourceBitmap, maskCanvas, options = {}) {
+    if (await isAiPackReady()) {
+      try {
+        return await runAiInpaint(sourceBitmap, maskCanvas);
+      } catch (err) {
+        console.warn('AI Inpaint fallback to Telea/PatchMatch:', err);
+      }
+    }
+
     const W = sourceBitmap.width;
     const H = sourceBitmap.height;
 

@@ -4,6 +4,7 @@
  */
 
 import { MagicEraserEngine } from '../core/magic-eraser-engine.js';
+import { t, watchLanguage } from '../core/i18n.js';
 
 export class MagicEraser {
   /**
@@ -31,6 +32,9 @@ export class MagicEraser {
 
     this.buildDOM();
     this.bindEvents();
+    watchLanguage(this.container, () => {
+      if (this.btnApplyText && !this.isProcessing) this.btnApplyText.textContent = t('eraser.remove');
+    });
   }
 
   buildDOM() {
@@ -50,20 +54,20 @@ export class MagicEraser {
               <path d="M19 14.5L16.5 16l1.4-2.5L16.5 11l2.5 1.4L21.5 11 20.1 13.5 21.5 16 19 14.5z"/>
               <line x1="2" y1="22" x2="15.5" y2="8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             </svg>
-            <span class="eraser-tool-title">Akıllı Silgi</span>
+            <span class="eraser-tool-title" data-i18n="eraser.title">Akıllı silgi</span>
           </div>
 
           <div class="eraser-divider"></div>
 
           <!-- Brush / Eraser Mode -->
           <div class="eraser-mode-group">
-            <button type="button" class="eraser-pill-btn active" id="btn-mode-brush" title="Nesneyi İşaretle">
+            <button type="button" class="eraser-pill-btn active" id="btn-mode-brush" data-i18n-title="eraser.brushTip" title="Kaldırılacak yeri işaretle">
               <svg viewBox="0 0 24 24"><path d="M18 13.5L15.5 16 9 9.5 11.5 7z"/><path d="M4 20h4l10.5-10.5-4-4L4 16z"/></svg>
-              <span>Fırça</span>
+              <span data-i18n="eraser.brush">Fırça</span>
             </button>
-            <button type="button" class="eraser-pill-btn" id="btn-mode-eraser" title="Maskeyi Düzelt (Silgi)">
+            <button type="button" class="eraser-pill-btn" id="btn-mode-eraser" data-i18n-title="eraser.fixTip" title="Maskeyi silgiyle düzelt">
               <svg viewBox="0 0 24 24"><path d="M19 11l-8-8-8.5 8.5a2.12 2.12 0 0 0 0 3L6 18h12l3-3a2.12 2.12 0 0 0 0-3z"/></svg>
-              <span>Düzelt</span>
+              <span data-i18n="eraser.fix">Düzelt</span>
             </button>
           </div>
 
@@ -71,7 +75,7 @@ export class MagicEraser {
 
           <!-- Brush Size Slider -->
           <div class="eraser-size-group">
-            <span class="eraser-size-label">Boyut:</span>
+            <span class="eraser-size-label" data-i18n="eraser.size">Boyut</span>
             <input type="range" class="eraser-slider" id="eraser-size-slider" min="8" max="140" value="35">
             <span class="eraser-size-val" id="eraser-size-val">35px</span>
           </div>
@@ -80,12 +84,12 @@ export class MagicEraser {
 
           <!-- Action Buttons -->
           <div class="eraser-actions">
-            <button type="button" class="eraser-btn btn-clear" id="btn-clear-mask" title="Çizilen maskeyi temizle">
-              Maskeyi Temizle
+            <button type="button" class="eraser-btn btn-clear" id="btn-clear-mask" data-i18n="eraser.clear" data-i18n-title="eraser.clear" title="Maskeyi temizle">
+              Maskeyi temizle
             </button>
             <button type="button" class="eraser-btn btn-apply" id="btn-apply-inpaint">
               <svg viewBox="0 0 24 24" class="sparkle-icon"><path d="M12 2L9.5 8.5 3 11l6.5 2.5L12 20l2.5-6.5L21 11l-6.5-2.5z"/></svg>
-              <span id="btn-apply-text">Nesneyi Kaldır</span>
+              <span id="btn-apply-text" data-i18n="eraser.remove">Nesneyi kaldır</span>
             </button>
             <button type="button" class="eraser-btn btn-cancel" id="btn-close-eraser" title="Kapat (ESC)">&times;</button>
           </div>
@@ -369,7 +373,7 @@ export class MagicEraser {
 
     if (this.btnApply) {
       this.btnApply.disabled = true;
-      if (this.btnApplyText) this.btnApplyText.textContent = 'Yapay Zeka İşliyor...';
+      if (this.btnApplyText) this.btnApplyText.textContent = t('eraser.working');
       this.btnApply.classList.add('loading');
     }
 
@@ -386,12 +390,12 @@ export class MagicEraser {
       this.close();
     } catch (err) {
       console.error('Inpaint error:', err);
-      alert(`Nesne kaldırma sırasında hata: ${err.message}`);
+      alert(t('eraser.failed', { message: err.message }));
     } finally {
       this.isProcessing = false;
       if (this.btnApply) {
         this.btnApply.disabled = false;
-        if (this.btnApplyText) this.btnApplyText.textContent = 'Nesneyi Kaldır';
+        if (this.btnApplyText) this.btnApplyText.textContent = t('eraser.remove');
         this.btnApply.classList.remove('loading');
       }
     }
