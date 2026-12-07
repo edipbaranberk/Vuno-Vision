@@ -4,7 +4,7 @@
 
 # Vuno Vision
 
-**Yeni nesil Windows 11/12 resim görüntüleyici, yerel ONNX yapay zeka düzenleyici, akıllı ekran alıntısı (Snipper), OCR Live Text, RAW/HEIC çözücü ve C2PA doğrulayıcı — tamamen yerel, hızlı ve sıfır telemetri.**
+**Yeni nesil Windows 11 resim görüntüleyici, yerel ONNX yapay zeka düzenleyici, akıllı ekran alıntısı (Snipper), OCR Live Text, RAW/HEIC çözücü ve C2PA doğrulayıcı — tamamen yerel, hızlı ve sıfır telemetri.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-F5C842?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square&logo=windows)](https://github.com/edipbaranberk/Vuno-Vision)
@@ -21,7 +21,7 @@
 **Vuno Vision**, yalnızca klasördeki fotoğrafları açan sıradan bir görüntüleyici değil; yüksek çözünürlüklü görsellerde takılmasız akıcılık sunan, yerel ONNX yapay zeka araçlarıyla fotoğraf düzenleyen, ekran alıntılarını tek tıkla kaydedip ekrana sabitleyebilen bütünleşik bir Windows görsel çalışma ortamıdır.
 
 - **Tamamen Yerel & Gizli:** Magic Eraser, OCR, QR okuma ve RAW/HEIC çözümleme doğrudan cihazında çalışır; görsellerin hiçbir sunucuya gönderilmez.
-- **Fluent / Mica Tasarım:** Windows 11/12 estetiği, sade HUD, tek tıkla gizlenebilir filmstrip ve tam ekran sunum modu.
+- **Fluent / Mica Tasarım:** Windows 11 estetiği, sade HUD, tek tıkla gizlenebilir filmstrip ve tam ekran sunum modu.
 - **Tam Windows Entegrasyonu:** Varsayılan resim görüntüleyici kaydı, sağ tık menüsü, taşınabilir (Portable) ve kurulum (NSIS) paketleri.
 
 ---
