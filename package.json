@@ -2,6 +2,7 @@
   "name": "vuno-vision",
   "version": "1.0.21",
   "author": "Vunera",
+  "license": "GPL-3.0-only",
   "description": "Vuno Vision",
   "main": "src/main/index.cjs",
   "type": "module",

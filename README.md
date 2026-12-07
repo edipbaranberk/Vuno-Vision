@@ -1,113 +1,113 @@
-# Vuno Vision 🖼️✨
+<div align="center">
 
-Modern, akıcı ve yüksek performanslı yeni nesil Windows 11/12 Fluent / Mica estetiğine sahip profesyonel resim görüntüleyici ve düzenleyici.
+<img src="build/icon.png" alt="Vuno Vision" width="104" height="104" />
 
-![Vuno Vision](https://img.shields.io/badge/Vuno-Vision-6366f1?style=for-the-badge)
-![Electron](https://img.shields.io/badge/Electron-33.2.0-47848F?style=for-the-badge&logo=electron)
-![Vite](https://img.shields.io/badge/Vite-6.0.0-646CFF?style=for-the-badge&logo=vite)
-![Node.js](https://img.shields.io/badge/Node.js-LTS-339933?style=for-the-badge&logo=nodedotjs)
-![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows)
+# Vuno Vision
 
----
+**Yeni nesil Windows 11/12 resim görüntüleyici, yerel ONNX yapay zeka düzenleyici, akıllı ekran alıntısı (Snipper), OCR Live Text, RAW/HEIC çözücü ve C2PA doğrulayıcı — tamamen yerel, hızlı ve sıfır telemetri.**
 
-## 🌟 Özellikler
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-F5C842?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square&logo=windows)](https://github.com/edipbaranberk/Vuno-Vision)
+[![Electron](https://img.shields.io/badge/Electron-33-47848F?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
+[![ONNX](https://img.shields.io/badge/Local%20AI-ONNX%20Runtime-22C55E?style=flat-square)](#yerel-yapay-zeka-ve-akıllı-araçlar)
 
-- **Windows 11 / 12 Fluent Tasarım Dili**:
-  - Şık Acrylic / Mica cam efektleri, modern tipografi ve ultra duyarlı arayüz
-  - Tamamen özelleştirilmiş başlık çubuğu ve pencere kontrolleri
-- **Yüksek Performanslı Görüntü İşleme**:
-  - Smooth pan, zoom (fare tekerleği ve touchpad pinch desteği), 1:1 piksel ölçeği ve pencereye sığdırma
-  - Büyük boyutlu ve ultra yüksek çözünürlüklü görsellerde bile takılmasız gezinme
-  - Çok kanallı thumbnail ve akıllı önbellekleme (Preload Manager)
-- **Geniş Format Desteği**:
-  - PNG, JPG, JPEG, WEBP, GIF, SVG, BMP, ICO
-  - WebWorker tabanlı asenkron **Apple HEIC / HEIF** desteği
-- **Düzenleme ve İyileştirme Araçları**:
-  - Döndürme (90° / 180° / 270°) ve Aynalama (Yatay / Dikey)
-  - Kırpma (Crop) aracı (serbest seçim ve sabit oranlar)
-  - Parlaklık, kontrast, doygunluk ve ton ayarlamaları
-  - Geri Al / İleri Al (Undo / Redo) geçmiş yönetimi
-- **Detaylı EXIF ve Renk Damlalığı (Color Picker)**:
-  - Kamera, lens, çekim parametreleri, ISO, diyafram, konum ve dosya boyutu gibi kapsamlı EXIF verileri
-  - Piksel seviyesinde renk damlalığı ve HEX/RGB kopyalama
-- **Gelişmiş Dışa Aktarma (Export)**:
-  - Format dönüştürme (PNG, JPEG, WEBP) ve kalite optimizasyonu
-  - Çözünürlük ve boyut ölçekleme seçenekleri
-- **Alt Şerit (Filmstrip)**:
-  - Klasör içi görselleri önizleme, anında geçiş ve klavye kısayolları ile gezinme
+</div>
 
 ---
 
-## 🚀 Başlangıç
+## Genel Bakış
+
+**Vuno Vision**, yalnızca klasördeki fotoğrafları açan sıradan bir görüntüleyici değil; yüksek çözünürlüklü görsellerde takılmasız akıcılık sunan, yerel ONNX yapay zeka araçlarıyla fotoğraf düzenleyen, ekran alıntılarını tek tıkla kaydedip ekrana sabitleyebilen bütünleşik bir Windows görsel çalışma ortamıdır.
+
+- **Tamamen Yerel & Gizli:** Magic Eraser, OCR, QR okuma ve RAW/HEIC çözümleme doğrudan cihazında çalışır; görsellerin hiçbir sunucuya gönderilmez.
+- **Fluent / Mica Tasarım:** Windows 11/12 estetiği, sade HUD, tek tıkla gizlenebilir filmstrip ve tam ekran sunum modu.
+- **Tam Windows Entegrasyonu:** Varsayılan resim görüntüleyici kaydı, sağ tık menüsü, taşınabilir (Portable) ve kurulum (NSIS) paketleri.
+
+---
+
+## Öne Çıkan Özellikler
+
+### Yüksek Performanslı Görüntüleme & Geniş Format Desteği
+- **Akıcı Tuval & Preload Motoru:** Yumuşak pan/zoom (fare tekerleği ve touchpad pinch), 1:1 piksel ölçeği, pencereye sığdırma ve arka planda ön yüklemeli filmstrip.
+- **RAW, Apple HEIC/HEIF & Hareketli Medya:** Kamera **RAW** çözücü, WebWorker tabanlı asenkron **HEIC/HEIF**, akıcı animasyonlu **GIF** oynatıcı ve **Live Photo** desteği; ayrıca PNG, JPG, WEBP, SVG, BMP, ICO.
+- **Yan Yana Karşılaştırma & Akıllı Galeri:** İki görseli piksel bazında karşılaştır, favorileri yönet ve komut paletiyle (`Command Palette`) tüm araçlara anında ulaş.
+
+### Yerel Yapay Zeka ve Akıllı Araçlar
+- **Magic Eraser (Yerel ONNX):** İstenmeyen nesneleri buluta yüklemeden doğrudan cihazında sil ve önizle.
+- **Live Text (OCR) & Belge Tarayıcı:** Fotoğrafların üzerindeki metinleri doğrudan seçip kopyala; belgeleri perspektif düzeltmesiyle tara.
+- **QR Kod Okuyucu & Renk Damlalığı:** Görsellerdeki QR kodları otomatik çöz; piksel bazında HEX/RGB renk yakala.
+- **EXIF & C2PA İçerik Kimlik Bilgileri:** Kamera/lens/ISO/diyafram EXIF verilerini ve C2PA kaynak/yapay zeka doğrulama kayıtlarını incele.
+
+### Akıllı Ekran Alıntısı (Snipper) & Ekrana Sabitleme (Pin)
+- **Tek Tıkla Kaydet & Farklı Kaydet:** Özelleştirilebilir varsayılan klasöre anında sessiz kayıt + üst başarı bildirimi.
+- **Floating Pin:** Herhangi bir ekran alıntısını veya görseli her zaman üstte kalan şeffaf pencere olarak masaüstüne sabitle.
+- **Hızlı Yükleme (Quick Upload):** Seçili ekran alıntısını tek tıkla paylaşılabilir bağlantıya dönüştür.
+
+### Düzenleme, Toplu İşlem & Dışa Aktarma
+- **Düzenleme Motoru:** Kırpma (serbest / sabit oran), döndürme, aynalama, parlaklık/kontrast/doygunluk/ton ayarları ve tam Geri Al / İleri Al geçmişi.
+- **Kolaj, Sıkıştırıcı & Toplu İşlem:** Çoklu görsellerden kolaj oluştur, kalite kaybı olmadan boyut küçült ve toplu dönüştürme/yeniden boyutlandırma çalıştır.
+
+---
+
+## Klavye Kısayolları
+
+| Kısayol | İşlev |
+| :--- | :--- |
+| **`Sol / Sağ Ok`** | Önceki / Sonraki görsele geç |
+| **`Ctrl + + / -`** | Yakınlaştır / Uzaklaştır |
+| **`Ctrl + 0` / `Ctrl + 1`** | Pencereye sığdır / Orijinal boyut (%100) |
+| **`Ctrl + R`** | Sağa döndür (90°) |
+| **`Ctrl + Z` / `Ctrl + Y`** | Geri Al / İleri Al |
+| **`Ctrl + S` / `Ctrl + Shift + S`** | Kaydet / Farklı Kaydet |
+| **`Ctrl + E`** | Dışa aktarma penceresini aç |
+| **`I`** | EXIF / Bilgi panelini aç/kapat |
+| **`F11`** | Tam ekran moduna geç |
+
+---
+
+## Geliştirme Kurulumu
 
 ### Gereksinimler
-
-- [Node.js](https://nodejs.org/) (v18 veya üzeri önerilir)
-- `npm`
-
-### Kurulum
-
-Projeyi klonlayın ve bağımlılıkları yükleyin:
+- **Node.js 20+** ve **npm**
 
 ```bash
 git clone https://github.com/edipbaranberk/Vuno-Vision.git
 cd Vuno-Vision
 npm install
-```
-
-### Geliştirici Modunda Çalıştırma
-
-Vite ve Electron eşzamanlı olarak geliştirici modunda başlatılır:
-
-```bash
 npm run dev
 ```
 
-### Testleri Çalıştırma
-
-Kapsamlı test paketini çalıştırmak için:
+### Test ve Derleme
 
 ```bash
+# Tüm birim, motor ve entegrasyon testleri (16+ paket + smoke test)
 npm test
-```
 
-### Dağıtım Paketi Oluşturma (Build)
-
-Windows yükleyicisi (.exe) ve taşınabilir (portable) sürümü derlemek için:
-
-```bash
-# Kurulum paketi (NSIS) ve taşınabilir sürüm:
+# Windows kurulum (NSIS) ve taşınabilir (Portable) paket
 npm run dist
 
-# Yalnızca taşınabilir sürüm:
+# Yalnızca taşınabilir sürüm
 npm run dist:portable
 ```
 
-Derlenen çıktılar `release/` klasörüne aktarılacaktır.
+---
+
+## Proje Yapısı
+
+```text
+Vuno-Vision/
+├── build/                      # Uygulama simgesi (icon.png / icon.ico) ve NSIS kurulum betiği
+├── src/
+│   ├── main/                   # Electron ana süreç (ai-pack, ocr-backend, raw-decoder, snipper, floating-pin, smart-gallery, export, windows-integration, updater)
+│   ├── preload/                # Ana pencere, Snipper ve Floating Pin güvenli preload köprüleri
+│   └── renderer/               # Vite + Vanilla JS arayüz (magic-eraser, live-text, document-scanner, comparison-view, collage, batch, compressor, content-credentials)
+├── scripts/                    # Otomatik test ve paketleme betikleri
+└── package.json
+```
 
 ---
 
-## ⌨️ Klavye Kısayolları
+## Lisans
 
-| Kısayol | İşlev |
-| :--- | :--- |
-| `Sol / Sağ Ok` | Önceki / Sonraki görsele geç |
-| `Ctrl + + / -` | Yakınlaştır / Uzaklaştır |
-| `Ctrl + 0` | Görseli pencereye sığdır |
-| `Ctrl + 1` | Orijinal boyut (%100) |
-| `Ctrl + R` | Sağa döndür (90°) |
-| `Ctrl + Z` / `Ctrl + Y` | Geri Al / İleri Al |
-| `Ctrl + S` / `Ctrl + Shift + S` | Kaydet / Farklı Kaydet |
-| `Ctrl + E` | Dışa aktarma penceresini aç |
-| `I` | EXIF / Bilgi panelini aç/kapat |
-| `F11` | Tam ekran moduna geç |
-
----
-
-## 📄 Lisans & Kullanım Koşulları
-
-Vuno Vision, tescilli (kapalı kaynak) ve son kullanıcılar için tamamen **Ücretsiz (Freeware)** bir masaüstü yazılımıdır. 
-Yazılımın kaynak kodları, tasarımı ve fikri mülkiyet hakları münhasıran Vunera'ya aittir.
-
-Detaylı kullanım koşulları, garanti reddi ve sorumluluk sınırlamaları için [`LICENSE`](LICENSE) ve üçüncü taraf kütüphanelerin lisans bildirimleri için [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) dosyalarına göz atabilirsiniz.
-
+Bu proje **GNU General Public License v3.0 (GPL-3.0)** ile lisanslanmıştır. Ayrıntılar için [LICENSE](LICENSE) ve üçüncü taraf kütüphane bildirimleri için [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) dosyalarına bakabilirsin.
